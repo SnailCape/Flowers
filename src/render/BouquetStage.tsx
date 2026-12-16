@@ -8,6 +8,7 @@ import { GLYPH_ALPHABET } from '../lib/phrases';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
 import { GlyphCloud } from './GlyphCloud';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 const FOV = 32;
 const SPIN_SPEED = 0.5; // rad/s
@@ -24,18 +25,6 @@ interface Pose {
   resumeAt: number;
   /** Set by tests through window.__flowers: holds a fixed pose. */
   frozen: boolean;
-}
-
-function usePrefersReducedMotion(): boolean {
-  const query = '(prefers-reduced-motion: reduce)';
-  const [reduced, setReduced] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return reduced;
 }
 
 function useAtlas(): GlyphAtlas | null {
@@ -174,7 +163,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
 
   return (
     <div
-      className={`touch-none select-none ${className ?? ''}`}
+      className={`touch-pan-y select-none ${className ?? ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
