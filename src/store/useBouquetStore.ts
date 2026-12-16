@@ -18,6 +18,8 @@ export interface BuiltBouquet {
   readonly counts: PhraseCounts;
   readonly cols: number;
   readonly rows: number;
+  /** Which photo this was built from (see BouquetState.photoVersion). */
+  readonly photoVersion: number;
 }
 
 /** Something sampleImage can draw: the user's photo or the sample canvas. */
@@ -39,6 +41,12 @@ export interface BouquetState {
   search: string;
   bouquet: BuiltBouquet | null;
   building: boolean;
+  /** Bumped on every new photo (the sample counts as one). */
+  photoVersion: number;
+  /** The photo version whose bouquet should play the formation intro, if any. */
+  introFor: number | null;
+  /** True while the formation intro runs. */
+  introPlaying: boolean;
 
   set: (
     patch: Partial<
@@ -53,9 +61,12 @@ export interface BouquetState {
   showAll: () => void;
   setBouquet: (bouquet: BuiltBouquet | null) => void;
   setBuilding: (building: boolean) => void;
+  /** Claim the pending intro for this photo version; true if it should play. */
+  takeIntro: (photoVersion: number) => boolean;
+  setIntroPlaying: (playing: boolean) => void;
 }
 
-export const useBouquetStore = create<BouquetState>()((set) => ({
+export const useBouquetStore = create<BouquetState>()((set, get) => ({
   ...DEFAULTS,
   photo: null,
   visible: LANGUAGES.map(() => true),
@@ -63,12 +74,23 @@ export const useBouquetStore = create<BouquetState>()((set) => ({
   search: '',
   bouquet: null,
   building: false,
+  photoVersion: 0,
+  introFor: 0,
+  // Until the first bouquet decides (reduced motion or not), keep the caption hidden.
+  introPlaying: true,
 
   set: (patch) => set(patch),
-  setPhoto: (photo) => set({ photo }),
+  setPhoto: (photo) =>
+    set((s) => ({ photo, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),
   toggleLanguage: (lang) =>
     set((s) => ({ visible: s.visible.map((v, i) => (i === lang ? !v : v)) })),
   showAll: () => set({ visible: LANGUAGES.map(() => true), search: '', showHearts: true }),
   setBouquet: (bouquet) => set({ bouquet }),
   setBuilding: (building) => set({ building }),
+  takeIntro: (photoVersion) => {
+    if (get().introFor !== photoVersion) return false;
+    set({ introFor: null });
+    return true;
+  },
+  setIntroPlaying: (introPlaying) => set({ introPlaying }),
 }));

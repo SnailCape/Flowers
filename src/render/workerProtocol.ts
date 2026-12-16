@@ -6,6 +6,7 @@ export interface BuildRequest {
   readonly grid: CellGrid;
   readonly depth: number;
   readonly tolerance: number;
+  readonly photoVersion: number;
 }
 
 export type BuildResponse =
@@ -16,5 +17,6 @@ export type BuildResponse =
       readonly counts: PhraseCounts;
       readonly cols: number;
       readonly rows: number;
+      readonly photoVersion: number;
     }
   | { readonly id: number; readonly ok: false; readonly error: string };

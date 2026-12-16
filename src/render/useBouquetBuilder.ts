@@ -13,6 +13,7 @@ import type { BuildRequest, BuildResponse } from './workerProtocol';
  */
 export function useBouquetBuilder(): void {
   const photo = useBouquetStore((s) => s.photo);
+  const photoVersion = useBouquetStore((s) => s.photoVersion);
   const cols = useBouquetStore((s) => s.cols);
   const depth = useBouquetStore((s) => s.depth);
   const tolerance = useBouquetStore((s) => s.tolerance);
@@ -41,6 +42,7 @@ export function useBouquetBuilder(): void {
             counts: res.counts,
             cols: res.cols,
             rows: res.rows,
+            photoVersion: res.photoVersion,
           });
         } else {
           console.error('Bouquet build failed:', res.error);
@@ -68,7 +70,7 @@ export function useBouquetBuilder(): void {
     if (!w) return;
     const id = ++latestId.current;
     // Copy the grid: its buffer is cloned, not transferred, so the memo stays valid.
-    const req: BuildRequest = { id, grid, depth, tolerance };
+    const req: BuildRequest = { id, grid, depth, tolerance, photoVersion };
     useBouquetStore.getState().setBuilding(true);
     if (busy.current) {
       pending.current = req;
@@ -76,5 +78,5 @@ export function useBouquetBuilder(): void {
       busy.current = true;
       w.postMessage(req);
     }
-  }, [grid, depth, tolerance]);
+  }, [grid, depth, tolerance, photoVersion]);
 }

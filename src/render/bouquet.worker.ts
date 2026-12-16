@@ -5,7 +5,7 @@ import type { BuildRequest, BuildResponse } from './workerProtocol';
 
 // Runs the whole pipeline off the main thread so sliders stay smooth.
 self.onmessage = (e: MessageEvent<BuildRequest>) => {
-  const { id, grid, depth, tolerance } = e.data;
+  const { id, grid, depth, tolerance, photoVersion } = e.data;
   try {
     const bouquet = buildBouquet(grid, { depth, tolerance });
     const buffers = packGlyphs(bouquet.glyphs);
@@ -16,6 +16,7 @@ self.onmessage = (e: MessageEvent<BuildRequest>) => {
       counts: bouquet.counts,
       cols: bouquet.cols,
       rows: bouquet.rows,
+      photoVersion,
     };
     self.postMessage(msg, { transfer: transferables(buffers) });
   } catch (err) {

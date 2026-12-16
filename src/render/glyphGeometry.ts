@@ -21,6 +21,7 @@ export function createGlyphGeometry(b: GlyphBuffers): InstancedBufferGeometry {
   const opacity = new InstancedBufferAttribute(new Float32Array(b.count), 1);
   opacity.setUsage(DynamicDrawUsage);
   geo.setAttribute('aOpacity', opacity);
+  geo.setAttribute('aReveal', new InstancedBufferAttribute(new Float32Array(b.count), 1));
   geo.instanceCount = b.count;
   quad.dispose();
   return geo;
@@ -39,5 +40,15 @@ export function updateOpacity(
   const byLang = new Map<number, number>();
   for (const lang of [-1, 0, 1, 2, 3, 4] as const) byLang.set(lang, baseOpacity(lang, s));
   for (let i = 0; i < b.count; i++) arr[i] = byLang.get(langAt(b, i)) ?? 0;
+  attr.needsUpdate = true;
+}
+
+/** Per-letter reveal times for the formation intro; null resets to "all shown at once". */
+export function setRevealTimes(geo: InstancedBufferGeometry, times: Float32Array | null): void {
+  const attr = geo.getAttribute('aReveal');
+  if (!(attr instanceof InstancedBufferAttribute)) return;
+  const arr = attr.array as Float32Array;
+  if (times && times.length === arr.length) arr.set(times);
+  else arr.fill(0);
   attr.needsUpdate = true;
 }
