@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+/* Design tokens → Tailwind utilities: bg-panel, border-line, text-soft, text-rose, … */
+@theme {
+  --color-bg: #1d0f1c;
+  --color-stage-inner: #3a1835;
+  --color-stage-outer: #160a15;
+  --color-panel: #2a1628;
+  --color-line: #47283f;
+  --color-ink: #fbeef3;
+  --color-soft: #c9a9bb;
+  --color-rose: #ff5d8f;
+  --color-gold: #ffc861;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-ui: 'Figtree', system-ui, sans-serif;
+  --font-art: 'Noto Sans Mono', 'Noto Sans Armenian', monospace;
+
+  --spacing-tap: 44px;
+  --breakpoint-wide: 860px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg font-ui text-ink antialiased;
+    font-size: 16px;
+  }
+  h1,
+  h2 {
+    @apply font-display font-semibold;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
