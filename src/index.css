@@ -40,6 +40,12 @@
   }
 }
 
+/* Quiet scrollbar for the controls column. */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 18%, transparent) transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

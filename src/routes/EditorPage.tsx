@@ -32,18 +32,18 @@ export function EditorPage() {
   );
 
   return (
-    <main className="mx-auto max-w-[1400px] p-4 sm:p-6">
-      <header className="mb-5">
-        <h1 className="text-[clamp(2rem,4vw,2.75rem)] leading-tight">Flowers for you</h1>
+    <main className="mx-auto flex max-w-[2400px] flex-col p-4 wide:h-dvh wide:overflow-hidden sm:p-6 2xl:px-10 2xl:pb-8">
+      <header className="mb-5 shrink-0 2xl:mb-6">
+        <h1 className="text-[clamp(2rem,3.2vw,3.5rem)] leading-tight">Flowers for you</h1>
         <p className="mt-2 text-soft">
           Every petal is written in &lsquo;I love you&rsquo; &mdash; five languages, one bouquet.
         </p>
       </header>
 
-      <div className="grid gap-5 wide:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-5 wide:min-h-0 wide:flex-1 wide:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)] 2xl:gap-6">
         <section
           aria-label="Your bouquet"
-          className="relative flex flex-col overflow-hidden rounded-2xl border border-ink/8 bg-[radial-gradient(ellipse_at_50%_42%,var(--color-stage-inner),var(--color-stage-outer)_72%)] wide:sticky wide:top-6 wide:self-start"
+          className="relative flex flex-col overflow-hidden rounded-2xl border border-ink/8 bg-[radial-gradient(ellipse_at_50%_42%,var(--color-stage-inner),var(--color-stage-outer)_72%)] wide:min-h-0"
           onDragEnter={(e) => hasFiles(e) && setDragging(true)}
           onDragOver={(e) => {
             if (!hasFiles(e)) return;
@@ -60,9 +60,9 @@ export function EditorPage() {
             if (file) void onFile(file);
           }}
         >
-          <BouquetStage className="h-[min(62vh,560px)] min-h-[360px] w-full cursor-grab active:cursor-grabbing wide:h-[min(76vh,760px)]" />
+          <BouquetStage className="h-[min(62vh,560px)] min-h-[360px] w-full cursor-grab active:cursor-grabbing wide:h-auto wide:min-h-0 wide:flex-1" />
           <p
-            className={`pointer-events-none px-4 pb-6 text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl ${introPlaying ? 'opacity-0' : 'opacity-100'}`}
+            className={`pointer-events-none px-4 pb-6 text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl 2xl:text-4xl ${introPlaying ? 'opacity-0' : 'opacity-100'}`}
           >
             {caption}
           </p>
@@ -87,7 +87,10 @@ export function EditorPage() {
           )}
         </section>
 
-        <aside aria-label="Controls" className="rounded-2xl border border-ink/8 bg-panel p-5">
+        <aside
+          aria-label="Controls"
+          className="panel-scroll rounded-2xl border border-ink/8 bg-panel p-5 wide:min-h-0 wide:overflow-y-auto wide:overscroll-contain"
+        >
           <ControlsPanel onFile={(f) => void onFile(f)} uploadError={error} />
         </aside>
       </div>
