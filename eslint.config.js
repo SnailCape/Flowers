@@ -25,5 +25,10 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Tests index into results they have just checked; `!` keeps them readable.
+    files: ['**/*.test.{ts,tsx}', 'src/**/testUtils.ts'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
   prettier,
 );
