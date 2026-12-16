@@ -6,7 +6,7 @@ import { CELL_H } from '../lib/types';
 export const CELL_PX_W = 64;
 export const CELL_PX_H = Math.round(CELL_PX_W * CELL_H);
 const FONT_PX = 76;
-const FONT = `500 ${FONT_PX}px "Noto Sans Mono", "Noto Sans Armenian", monospace`;
+const FONT = `700 ${FONT_PX}px "Noto Sans Mono", "Noto Sans Armenian", monospace`;
 
 export interface GlyphAtlas {
   readonly texture: CanvasTexture;
@@ -22,8 +22,8 @@ export interface GlyphAtlas {
 export async function loadArtFonts(chars: readonly string[]): Promise<void> {
   const text = chars.join('');
   await Promise.all([
-    document.fonts.load(`500 ${FONT_PX}px "Noto Sans Mono"`, text),
-    document.fonts.load(`500 ${FONT_PX}px "Noto Sans Armenian"`, text),
+    document.fonts.load(`700 ${FONT_PX}px "Noto Sans Mono"`, text),
+    document.fonts.load(`700 ${FONT_PX}px "Noto Sans Armenian"`, text),
   ]);
   await document.fonts.ready;
 }
