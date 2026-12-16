@@ -34,7 +34,7 @@ export function UploadButton({ onFile, error }: UploadButtonProps) {
       {hasPhoto && (
         <button
           type="button"
-          className="min-h-11 text-sm text-soft underline decoration-line underline-offset-4 hover:text-ink"
+          className="min-h-11 text-sm text-soft underline decoration-ink/20 underline-offset-4 transition-colors duration-150 ease-soft hover:text-ink"
           onClick={() => setPhoto(null)}
         >
           Back to the sample bouquet

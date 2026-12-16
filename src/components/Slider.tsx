@@ -34,10 +34,10 @@ export function Slider({ label, min, max, value, onChange, unit, hint }: SliderP
         value={value}
         aria-describedby={hint ? hintId : undefined}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="block h-11 w-full cursor-pointer accent-rose"
+        className="block h-11 w-full cursor-pointer accent-soft"
       />
       {hint && (
-        <p id={hintId} className="-mt-1 text-xs text-soft">
+        <p id={hintId} className="text-xs text-soft">
           {hint}
         </p>
       )}

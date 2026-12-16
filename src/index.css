@@ -3,7 +3,8 @@
 /* Design tokens → Tailwind utilities: bg-panel, border-line, text-soft, text-rose, … */
 @theme {
   --color-bg: #1d0f1c;
-  --color-stage-inner: #3a1835;
+  /* Softened from #3a1835: a faint vignette, so the bouquet carries the color. */
+  --color-stage-inner: #2e1528;
   --color-stage-outer: #160a15;
   --color-panel: #2a1628;
   --color-line: #47283f;
@@ -17,6 +18,9 @@
   --font-art: 'Noto Sans Mono', 'Noto Sans Armenian', monospace;
 
   --spacing-tap: 44px;
+
+  /* One easing curve for the whole page. */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --breakpoint-wide: 860px;
 }
 
@@ -28,8 +32,7 @@
     @apply bg-bg font-ui text-ink antialiased;
     font-size: 16px;
   }
-  h1,
-  h2 {
+  h1 {
     @apply font-display font-semibold;
   }
   :focus-visible {

@@ -33,7 +33,7 @@ export function SearchBox() {
           onChange={(e) => set({ search: e.target.value })}
           className={ui.field}
         />
-        <p aria-live="polite" className="min-h-5 text-sm text-gold">
+        <p aria-live="polite" className="min-h-5 text-sm text-soft">
           {summary}
         </p>
       </div>

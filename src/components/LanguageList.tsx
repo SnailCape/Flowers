@@ -17,7 +17,7 @@ export function LanguageList() {
           return (
             <li key={l.name}>
               <label
-                className={`grid min-h-11 cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 hover:bg-bg/50 ${on ? '' : 'opacity-55'}`}
+                className={`grid min-h-11 cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-lg px-2 py-2 transition-[background-color,opacity] duration-150 ease-soft hover:bg-ink/4 ${on ? '' : 'opacity-55'}`}
               >
                 <input
                   type="checkbox"
@@ -28,18 +28,21 @@ export function LanguageList() {
                 />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{l.name}</span>
-                  <span className="block truncate font-art text-sm text-gold" lang={langTag(i)}>
+                  <span
+                    className="block truncate font-art text-sm font-medium text-gold"
+                    lang={langTag(i)}
+                  >
                     {l.phrase}
                   </span>
                 </span>
                 <span className="text-right text-sm tabular-nums">{n.toLocaleString()}</span>
                 <span
                   aria-hidden
-                  className="col-span-3 col-start-1 mt-1 block h-1.5 overflow-hidden rounded-full bg-bg/70"
+                  className="col-span-3 col-start-1 mt-2 block h-1 overflow-hidden rounded-full bg-ink/6"
                 >
                   <span
-                    className="block h-full rounded-full bg-rose transition-[width] duration-300"
-                    style={{ width: `${(n / max) * 100}%` }}
+                    className="block h-full origin-left rounded-full bg-soft/60 transition-transform duration-300 ease-soft"
+                    style={{ transform: `scaleX(${n / max})` }}
                   />
                 </span>
               </label>
@@ -47,7 +50,7 @@ export function LanguageList() {
           );
         })}
       </ul>
-      <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3 text-sm">
+      <p className="mt-3 flex items-baseline justify-between border-t border-ink/8 pt-3 text-sm">
         <span className="font-medium">Whole phrases</span>
         <span className="tabular-nums">{(counts?.total ?? 0).toLocaleString()}</span>
       </p>
