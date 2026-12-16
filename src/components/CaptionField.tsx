@@ -11,7 +11,7 @@ export function CaptionField() {
   const countId = `${id}-count`;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-baseline justify-between">
         <label htmlFor={id} className={ui.label}>
           Caption

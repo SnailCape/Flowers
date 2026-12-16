@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { CaptionField } from './CaptionField';
 import { LanguageList } from './LanguageList';
 import { SearchBox } from './SearchBox';
+import { ShareSection } from './ShareSection';
 import { ShapeControls } from './ShapeControls';
 import { UploadButton } from './UploadButton';
 import { ui } from './ui';
@@ -31,6 +32,9 @@ export function ControlsPanel({ onFile, uploadError }: ControlsPanelProps) {
           <UploadButton onFile={onFile} error={uploadError} />
           <CaptionField />
         </div>
+      </Section>
+      <Section title="Share">
+        <ShareSection />
       </Section>
       <Section title="Shape">
         <ShapeControls />

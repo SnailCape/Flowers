@@ -11,17 +11,27 @@ import type { BuildRequest, BuildResponse } from './workerProtocol';
  * newest request matters: while one build runs, later changes collapse into a
  * single pending request.
  */
-export function useBouquetBuilder(): void {
+/** mode 'gift' builds only a shared bouquet (never the sample or a photo). */
+export function useBouquetBuilder(mode: 'editor' | 'gift' = 'editor'): void {
   const photo = useBouquetStore((s) => s.photo);
   const photoVersion = useBouquetStore((s) => s.photoVersion);
   const cols = useBouquetStore((s) => s.cols);
   const depth = useBouquetStore((s) => s.depth);
   const tolerance = useBouquetStore((s) => s.tolerance);
+  const shared = useBouquetStore((s) => s.shared);
 
   const sample = useMemo(() => sampleBouquetCanvas(), []);
   const source = photo ?? sample;
   // Re-sample only when the photo or detail changes; depth/tolerance reuse the grid.
-  const grid = useMemo<CellGrid>(() => sampleImage(source, cols), [source, cols]);
+  // A shared bouquet (gift link) brings its grid and mask, so nothing is sampled.
+  const sampled = useMemo<CellGrid | null>(
+    () => (shared || mode === 'gift' ? null : sampleImage(source, cols)),
+    [shared, mode, source, cols],
+  );
+  const grid = shared?.grid ?? sampled;
+  const mask = shared?.mask ?? null;
+  const setGrid = useBouquetStore((s) => s.setGrid);
+  useEffect(() => setGrid(sampled), [sampled, setGrid]);
 
   const worker = useRef<Worker | null>(null);
   const busy = useRef(false);
@@ -67,10 +77,10 @@ export function useBouquetBuilder(): void {
 
   useEffect(() => {
     const w = worker.current;
-    if (!w) return;
+    if (!w || !grid) return;
     const id = ++latestId.current;
     // Copy the grid: its buffer is cloned, not transferred, so the memo stays valid.
-    const req: BuildRequest = { id, grid, depth, tolerance, photoVersion };
+    const req: BuildRequest = { id, grid, depth, tolerance, mask, photoVersion };
     useBouquetStore.getState().setBuilding(true);
     if (busy.current) {
       pending.current = req;
@@ -78,5 +88,5 @@ export function useBouquetBuilder(): void {
       busy.current = true;
       w.postMessage(req);
     }
-  }, [grid, depth, tolerance, photoVersion]);
+  }, [grid, mask, depth, tolerance, photoVersion]);
 }

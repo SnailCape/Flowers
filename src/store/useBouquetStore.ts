@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { PhraseCounts } from '../lib/types';
+import type { CellGrid, PhraseCounts } from '../lib/types';
+import type { SharedBouquet } from '../lib/shareCodec';
 import type { GlyphBuffers } from '../lib/packGlyphs';
 import { LANGUAGES } from '../lib/phrases';
 
@@ -36,6 +37,10 @@ export interface BouquetState {
   caption: string;
   /** null = the sample bouquet. */
   photo: PhotoSource | null;
+  /** The editor's current sampled grid (what a share link is made from). */
+  grid: CellGrid | null;
+  /** Set on the gift page: the bouquet decoded from the link replaces the photo. */
+  shared: SharedBouquet | null;
   visible: boolean[];
   showHearts: boolean;
   search: string;
@@ -57,6 +62,9 @@ export interface BouquetState {
     >,
   ) => void;
   setPhoto: (photo: PhotoSource | null) => void;
+  setGrid: (grid: CellGrid | null) => void;
+  /** Show a bouquet from a link (null = back to the editor's own photo); replays the intro. */
+  setShared: (shared: SharedBouquet | null) => void;
   toggleLanguage: (lang: number) => void;
   showAll: () => void;
   setBouquet: (bouquet: BuiltBouquet | null) => void;
@@ -69,6 +77,8 @@ export interface BouquetState {
 export const useBouquetStore = create<BouquetState>()((set, get) => ({
   ...DEFAULTS,
   photo: null,
+  grid: null,
+  shared: null,
   visible: LANGUAGES.map(() => true),
   showHearts: true,
   search: '',
@@ -82,6 +92,9 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
   set: (patch) => set(patch),
   setPhoto: (photo) =>
     set((s) => ({ photo, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),
+  setGrid: (grid) => set({ grid }),
+  setShared: (shared) =>
+    set((s) => ({ shared, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),
   toggleLanguage: (lang) =>
     set((s) => ({ visible: s.visible.map((v, i) => (i === lang ? !v : v)) })),
   showAll: () => set({ visible: LANGUAGES.map(() => true), search: '', showHearts: true }),

@@ -1,4 +1,4 @@
-import { useCallback, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useState, type DragEvent } from 'react';
 import { ControlsPanel } from '../components/ControlsPanel';
 import { loadPhoto, PhotoError } from '../components/loadPhoto';
 import { BouquetStage } from '../render/BouquetStage';
@@ -28,6 +28,11 @@ export function EditorPage() {
   const [error, setError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(startsWide);
   const ready = !introPlaying;
+
+  // Coming back from a gift link in the same tab: return to the editor's own photo.
+  useEffect(() => {
+    if (useBouquetStore.getState().shared) useBouquetStore.getState().setShared(null);
+  }, []);
 
   const onFile = useCallback(
     async (file: File) => {

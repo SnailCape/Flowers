@@ -1,13 +1,15 @@
 /// <reference lib="webworker" />
-import { buildBouquet } from '../lib/buildBouquet';
+import { buildBouquet, glyphsFromMask } from '../lib/buildBouquet';
 import { packGlyphs, transferables } from '../lib/packGlyphs';
 import type { BuildRequest, BuildResponse } from './workerProtocol';
 
 // Runs the whole pipeline off the main thread so sliders stay smooth.
 self.onmessage = (e: MessageEvent<BuildRequest>) => {
-  const { id, grid, depth, tolerance, photoVersion } = e.data;
+  const { id, grid, depth, tolerance, mask, photoVersion } = e.data;
   try {
-    const bouquet = buildBouquet(grid, { depth, tolerance });
+    const bouquet = mask
+      ? glyphsFromMask(grid, mask, depth)
+      : buildBouquet(grid, { depth, tolerance });
     const buffers = packGlyphs(bouquet.glyphs);
     const msg: BuildResponse = {
       id,

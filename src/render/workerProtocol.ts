@@ -1,11 +1,13 @@
 import type { GlyphBuffers } from '../lib/packGlyphs';
-import type { CellGrid, PhraseCounts } from '../lib/types';
+import type { CellGrid, Mask, PhraseCounts } from '../lib/types';
 
 export interface BuildRequest {
   readonly id: number;
   readonly grid: CellGrid;
   readonly depth: number;
   readonly tolerance: number;
+  /** A shared bouquet brings its own mask; tolerance is then ignored. */
+  readonly mask: Mask | null;
   readonly photoVersion: number;
 }
 
