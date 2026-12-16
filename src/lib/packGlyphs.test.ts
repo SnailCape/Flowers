@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBouquet } from './buildBouquet';
 import { packGlyphs } from './packGlyphs';
-import { HEART, PHRASE_CELLS } from './phrases';
+import { GLYPH_ALPHABET, HEART, PHRASE_CELLS } from './phrases';
 import { blobMask, makeGrid } from './testUtils';
 
 const COLS = 80;
@@ -19,7 +19,7 @@ describe('packGlyphs', () => {
     expect(packed.count).toBe(drawn.length);
     expect(packed.count).toBeLessThan(glyphs.length);
     drawn.forEach((g, i) => {
-      expect(packed.chars[packed.glyph[i]!]).toBe(g.char);
+      expect(GLYPH_ALPHABET[packed.glyph[i]!]).toBe(g.char);
       expect(packed.lang[i]).toBe(g.lang);
       expect(packed.instanceId[i]).toBe(g.instanceId);
       expect(packed.position[i * 3]).toBeCloseTo(g.x, 4);
@@ -28,11 +28,13 @@ describe('packGlyphs', () => {
     });
   });
 
-  it('lists each character once, covering every phrase letter and ♥', () => {
-    expect(new Set(packed.chars).size).toBe(packed.chars.length);
+  it('uses a fixed alphabet: every phrase letter and ♥, each once, no space', () => {
     const expected = new Set([...PHRASE_CELLS.flat(), HEART]);
     expected.delete(' ');
-    expect(new Set(packed.chars)).toEqual(expected);
+    expect(GLYPH_ALPHABET.length).toBe(expected.size);
+    expect(new Set(GLYPH_ALPHABET)).toEqual(expected);
+    const used = new Set(packed.glyph);
+    expect(used.size).toBe(GLYPH_ALPHABET.length);
   });
 
   it('reports the half extents', () => {

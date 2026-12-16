@@ -17,3 +17,8 @@ export const PHRASE_CELLS: readonly (readonly string[])[] = LANGUAGES.map((l) =>
 );
 
 export const LAYOUT_SEED = 20261216;
+
+/** Every character that can ever be drawn (no space), in a fixed order: the atlas index. */
+export const GLYPH_ALPHABET: readonly string[] = [
+  ...new Set([...PHRASE_CELLS.flat().filter((c) => c !== ' '), HEART]),
+];

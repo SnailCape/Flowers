@@ -1,4 +1,7 @@
+import { GLYPH_ALPHABET } from './phrases';
 import type { Glyph, Lang } from './types';
+
+const ALPHABET_INDEX = new Map(GLYPH_ALPHABET.map((c, i) => [c, i]));
 
 /**
  * Glyphs as flat typed arrays, ready for GPU attributes and cheap to transfer
@@ -12,12 +15,10 @@ export interface GlyphBuffers {
   readonly normal: Float32Array;
   /** r, g, b per glyph, 0–255. */
   readonly color: Uint8Array;
-  /** Index into `chars` per glyph. */
+  /** Index into GLYPH_ALPHABET (= atlas cell) per glyph. */
   readonly glyph: Uint16Array;
   readonly lang: Int8Array;
   readonly instanceId: Int32Array;
-  /** Every distinct character drawn, in first-seen order. */
-  readonly chars: readonly string[];
   /** Half extents of the bounding box, for framing the camera. */
   readonly extent: { readonly x: number; readonly y: number; readonly z: number };
 }
@@ -31,20 +32,14 @@ export function packGlyphs(glyphs: readonly Glyph[]): GlyphBuffers {
   const glyph = new Uint16Array(n);
   const lang = new Int8Array(n);
   const instanceId = new Int32Array(n);
-  const chars: string[] = [];
-  const charIndex = new Map<string, number>();
   const extent = { x: 0, y: 0, z: 0 };
 
   drawn.forEach((g, i) => {
     position.set([g.x, g.y, g.z], i * 3);
     normal.set([g.nx, g.nz], i * 2);
     color.set(g.color, i * 3);
-    let ci = charIndex.get(g.char);
-    if (ci === undefined) {
-      ci = chars.length;
-      chars.push(g.char);
-      charIndex.set(g.char, ci);
-    }
+    const ci = ALPHABET_INDEX.get(g.char);
+    if (ci === undefined) throw new Error(`Character not in the glyph alphabet: ${g.char}`);
     glyph[i] = ci;
     lang[i] = g.lang;
     instanceId[i] = g.instanceId;
@@ -53,7 +48,7 @@ export function packGlyphs(glyphs: readonly Glyph[]): GlyphBuffers {
     extent.z = Math.max(extent.z, Math.abs(g.z));
   });
 
-  return { count: n, position, normal, color, glyph, lang, instanceId, chars, extent };
+  return { count: n, position, normal, color, glyph, lang, instanceId, extent };
 }
 
 /** The typed arrays inside, for postMessage transfer lists. */
