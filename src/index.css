@@ -1,15 +1,14 @@
 @import 'tailwindcss';
 
-/* Design tokens → Tailwind utilities: bg-panel, border-line, text-soft, text-rose, … */
+/* Design tokens → Tailwind utilities: bg-panel, bg-raised, text-soft, text-rose, … */
 @theme {
-  --color-bg: #1d0f1c;
-  /* Softened from #3a1835: a faint vignette, so the bouquet carries the color. */
-  --color-stage-inner: #2e1528;
-  --color-stage-outer: #160a15;
-  --color-panel: #2a1628;
-  --color-line: #47283f;
-  --color-ink: #fbeef3;
-  --color-soft: #c9a9bb;
+  /* Pure black, like a screen at night: the bouquet carries all the color. */
+  --color-bg: #000000;
+  /* Neutral greys for the chrome, so nothing competes with the art. */
+  --color-panel: #0f0e0f;
+  --color-raised: #1a181a;
+  --color-ink: #f6f1f3;
+  --color-soft: #a39ea1;
   --color-rose: #ff5d8f;
   --color-gold: #ffc861;
 
@@ -18,6 +17,7 @@
   --font-art: 'Noto Sans Mono', 'Noto Sans Armenian', monospace;
 
   --spacing-tap: 44px;
+  --panel-w: clamp(320px, 24vw, 400px);
 
   /* One easing curve for the whole page. */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);

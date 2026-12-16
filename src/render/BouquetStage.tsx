@@ -59,10 +59,15 @@ function useAtlas(): GlyphAtlas | null {
 }
 
 /** Camera distance that fits the whole bouquet: its height, and its turning width. */
+/** Share of the screen height the finished bouquet fills; the rest is air and caption. */
+const FRAME_FILL = 0.8;
+/** Lift the bouquet by this share of the half-height, so the caption sits under it. */
+const FRAME_LIFT = 0.1;
+
 function fitDistance(extent: GlyphBuffers['extent'], aspect: number): number {
   const radiusXZ = Math.hypot(extent.x, extent.z);
   // Letters are CELL_H tall, so pad the height by one cell.
-  const distH = ((extent.y + 1.8) * 1.04) / HALF_FOV_TAN;
+  const distH = ((extent.y + 1.8) * 1.04) / FRAME_FILL / HALF_FOV_TAN;
   const distW = (radiusXZ * 1.02) / (HALF_FOV_TAN * aspect);
   // Distances are to the center plane; the nearest letters sit z in front of it.
   return Math.max(distH, distW) + extent.z * 0.5;
@@ -88,7 +93,8 @@ function CameraRig({
   useFrame(({ camera }) => {
     const cam = camera as PerspectiveCamera;
     const end = fitDistance(buffers.extent, aspect);
-    let target = { x: 0, y: 0, z: 0 };
+    const endY = -end * HALF_FOV_TAN * FRAME_LIFT;
+    let target = { x: 0, y: endY, z: 0 };
     let dist = end;
     const intro = introRef.current;
     if (intro && intro.buffers === buffers) {
@@ -99,7 +105,7 @@ function CameraRig({
       );
       const from = INTRO.hold * 0.7;
       const k = easeInOut(clamp01((introTime() - from) / (INTRO.total - 0.6 - from)));
-      target = { x: s.x * (1 - k), y: s.y * (1 - k), z: s.z * (1 - k) };
+      target = { x: s.x * (1 - k), y: s.y + (endY - s.y) * k, z: s.z * (1 - k) };
       dist = s.z + startDist + (end - s.z - startDist) * k;
     }
     cam.position.set(target.x, target.y, dist);

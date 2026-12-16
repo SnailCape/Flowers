@@ -5,5 +5,5 @@ interface GiftPageProps {
 
 // Gift mode (stage 5): full-screen spinning bouquet decoded from the link.
 export function GiftPage({ data }: GiftPageProps) {
-  return <main className="fixed inset-0 bg-stage-outer" data-bouquet-length={data.length} />;
+  return <main className="fixed inset-0 bg-bg" data-bouquet-length={data.length} />;
 }
