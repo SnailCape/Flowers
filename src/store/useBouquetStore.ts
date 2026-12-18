@@ -6,9 +6,14 @@ import { LANGUAGES } from '../lib/phrases';
 
 export type Motion = 'spin' | 'sway' | 'still';
 
+/** Detail slider range, in letter columns across the photo. */
+export const DETAIL = { min: 50, max: 160 } as const;
+
 export const DEFAULTS = {
-  cols: 100,
-  depth: 55,
+  // Start at full detail; the slider can still lower it.
+  cols: DETAIL.max,
+  // Shallow enough that the phrases stay readable, deep enough to turn as a solid shape.
+  depth: 11,
   tolerance: 55,
   motion: 'spin' as Motion,
   caption: 'For you, my love',

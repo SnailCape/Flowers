@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { usePrefersReducedMotion } from '../render/usePrefersReducedMotion';
-import { useBouquetStore, type Motion } from '../store/useBouquetStore';
+import { DETAIL, useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { Slider } from './Slider';
 import { ui } from './ui';
 
@@ -23,8 +23,8 @@ export function ShapeControls() {
     <div className="space-y-3">
       <Slider
         label="Detail"
-        min={50}
-        max={160}
+        min={DETAIL.min}
+        max={DETAIL.max}
         value={cols}
         unit="columns"
         onChange={(v) => set({ cols: v })}
