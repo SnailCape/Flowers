@@ -14,6 +14,7 @@ export function ShapeControls() {
   const cols = useBouquetStore((s) => s.cols);
   const depth = useBouquetStore((s) => s.depth);
   const tolerance = useBouquetStore((s) => s.tolerance);
+  const autoCut = useBouquetStore((s) => s.autoCut);
   const motion = useBouquetStore((s) => s.motion);
   const set = useBouquetStore((s) => s.set);
   const reduced = usePrefersReducedMotion();
@@ -41,8 +42,25 @@ export function ShapeControls() {
         min={0}
         max={160}
         value={tolerance}
-        hint="Raise it if the background shows; lower it if petals go missing."
-        onChange={(v) => set({ tolerance: v })}
+        {...(autoCut ? { note: 'auto' } : {})}
+        action={
+          autoCut ? null : (
+            <button
+              type="button"
+              onClick={() => set({ autoCut: true })}
+              aria-label="Set the background cut automatically"
+              className="-my-3 min-h-tap rounded-lg px-2 text-sm text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              Auto
+            </button>
+          )
+        }
+        hint={
+          autoCut
+            ? 'Picked for this photo. Raise it if the background shows; lower it if petals go missing.'
+            : 'Raise it if the background shows; lower it if petals go missing. Auto picks it for this photo again.'
+        }
+        onChange={(v) => set({ tolerance: v, autoCut: false })}
       />
       <div className="space-y-1.5 pt-1">
         <label htmlFor={motionId} className={ui.label}>

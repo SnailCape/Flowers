@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ui } from './ui';
 
 interface SliderProps {
@@ -10,9 +10,23 @@ interface SliderProps {
   /** Shown after the number, e.g. "columns". */
   unit?: string;
   hint?: string;
+  /** Extra text after the value, e.g. "auto". */
+  note?: string;
+  /** A small control next to the value, e.g. a reset button. */
+  action?: ReactNode;
 }
 
-export function Slider({ label, min, max, value, onChange, unit, hint }: SliderProps) {
+export function Slider({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+  unit,
+  hint,
+  note,
+  action,
+}: SliderProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   return (
@@ -21,10 +35,14 @@ export function Slider({ label, min, max, value, onChange, unit, hint }: SliderP
         <label htmlFor={id} className={ui.label}>
           {label}
         </label>
-        <output htmlFor={id} className="text-sm text-soft tabular-nums">
-          {value}
-          {unit ? ` ${unit}` : ''}
-        </output>
+        <div className="flex items-baseline gap-3">
+          {action}
+          <output htmlFor={id} className="text-sm text-soft tabular-nums">
+            {value}
+            {unit ? ` ${unit}` : ''}
+            {note ? ` · ${note}` : ''}
+          </output>
+        </div>
       </div>
       <input
         id={id}

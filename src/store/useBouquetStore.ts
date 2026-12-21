@@ -14,7 +14,9 @@ export const DEFAULTS = {
   cols: DETAIL.max,
   // Shallow enough that the phrases stay readable, deep enough to turn as a solid shape.
   depth: 11,
+  // Used only until a photo is measured; then the cut is picked per photo.
   tolerance: 55,
+  autoCut: true,
   motion: 'spin' as Motion,
   caption: 'For you, my love',
 };
@@ -38,6 +40,8 @@ export interface BouquetState {
   cols: number;
   depth: number;
   tolerance: number;
+  /** True: the Background cut follows the photo (set by the builder). False once the slider moves. */
+  autoCut: boolean;
   motion: Motion;
   caption: string;
   /** null = the sample bouquet. */
@@ -64,7 +68,7 @@ export interface BouquetState {
     patch: Partial<
       Pick<
         BouquetState,
-        'cols' | 'depth' | 'tolerance' | 'motion' | 'caption' | 'search' | 'showHearts'
+        'cols' | 'depth' | 'tolerance' | 'autoCut' | 'motion' | 'caption' | 'search' | 'showHearts'
       >
     >,
   ) => void;
@@ -100,8 +104,14 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
   introPlaying: true,
 
   set: (patch) => set(patch),
+  // A new photo gets its own automatic cut, even if the last one was hand-tuned.
   setPhoto: (photo) =>
-    set((s) => ({ photo, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),
+    set((s) => ({
+      photo,
+      autoCut: true,
+      photoVersion: s.photoVersion + 1,
+      introFor: s.photoVersion + 1,
+    })),
   setGrid: (grid) => set({ grid }),
   setShared: (shared) =>
     set((s) => ({ shared, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),

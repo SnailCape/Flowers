@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { autoCut } from '../lib/detectBackground';
 import { sampleImage } from '../lib/sampleImage';
 import type { CellGrid } from '../lib/types';
 import { useBouquetStore } from '../store/useBouquetStore';
@@ -17,7 +18,8 @@ export function useBouquetBuilder(mode: 'editor' | 'gift' = 'editor'): void {
   const photoVersion = useBouquetStore((s) => s.photoVersion);
   const cols = useBouquetStore((s) => s.cols);
   const depth = useBouquetStore((s) => s.depth);
-  const tolerance = useBouquetStore((s) => s.tolerance);
+  const handTolerance = useBouquetStore((s) => s.tolerance);
+  const auto = useBouquetStore((s) => s.autoCut);
   const shared = useBouquetStore((s) => s.shared);
 
   const sample = useMemo(() => sampleBouquetCanvas(), []);
@@ -32,6 +34,15 @@ export function useBouquetBuilder(mode: 'editor' | 'gift' = 'editor'): void {
   const mask = shared?.mask ?? null;
   const setGrid = useBouquetStore((s) => s.setGrid);
   useEffect(() => setGrid(sampled), [sampled, setGrid]);
+
+  // The automatic Background cut is measured with the grid, so the very first
+  // build already uses it; the store copy only feeds the slider and share link.
+  const measured = useMemo(() => (sampled ? autoCut(sampled) : null), [sampled]);
+  const tolerance = auto && measured !== null ? measured : handTolerance;
+  const set = useBouquetStore((s) => s.set);
+  useEffect(() => {
+    if (auto && measured !== null) set({ tolerance: measured });
+  }, [auto, measured, set]);
 
   const worker = useRef<Worker | null>(null);
   const busy = useRef(false);
