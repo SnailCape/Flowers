@@ -49,6 +49,8 @@ export interface BouquetState {
   visible: boolean[];
   showHearts: boolean;
   search: string;
+  /** Language whose phrases glow while the rest dim (tapped in the list), or null. */
+  focusLang: number | null;
   bouquet: BuiltBouquet | null;
   building: boolean;
   /** Bumped on every new photo (the sample counts as one). */
@@ -71,6 +73,8 @@ export interface BouquetState {
   /** Show a bouquet from a link (null = back to the editor's own photo); replays the intro. */
   setShared: (shared: SharedBouquet | null) => void;
   toggleLanguage: (lang: number) => void;
+  /** Tap a language: focus it, or clear the focus if it already is. null clears. */
+  toggleFocus: (lang: number | null) => void;
   showAll: () => void;
   setBouquet: (bouquet: BuiltBouquet | null) => void;
   setBuilding: (building: boolean) => void;
@@ -87,6 +91,7 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
   visible: LANGUAGES.map(() => true),
   showHearts: true,
   search: '',
+  focusLang: null,
   bouquet: null,
   building: false,
   photoVersion: 0,
@@ -102,6 +107,8 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
     set((s) => ({ shared, photoVersion: s.photoVersion + 1, introFor: s.photoVersion + 1 })),
   toggleLanguage: (lang) =>
     set((s) => ({ visible: s.visible.map((v, i) => (i === lang ? !v : v)) })),
+  toggleFocus: (lang) =>
+    set((s) => ({ focusLang: lang === null || s.focusLang === lang ? null : lang })),
   showAll: () => set({ visible: LANGUAGES.map(() => true), search: '', showHearts: true }),
   setBouquet: (bouquet) => set({ bouquet }),
   setBuilding: (building) => set({ building }),

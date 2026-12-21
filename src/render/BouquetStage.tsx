@@ -181,6 +181,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const showHearts = useBouquetStore((s) => s.showHearts);
   const search = useBouquetStore((s) => s.search);
   const introPlaying = useBouquetStore((s) => s.introPlaying);
+  const focusLang = useBouquetStore((s) => s.focusLang);
   const reduced = usePrefersReducedMotion();
   const atlas = useAtlas();
   const group = useRef<Group>(null);
@@ -240,6 +241,16 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
       window.removeEventListener('pointerdown', skip);
     };
   }, [introPlaying, endIntro]);
+
+  // Esc lets go of a focused language.
+  useEffect(() => {
+    if (focusLang === null) return;
+    const clear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') useBouquetStore.getState().toggleFocus(null);
+    };
+    window.addEventListener('keydown', clear);
+    return () => window.removeEventListener('keydown', clear);
+  }, [focusLang]);
 
   // Test hooks (dev only): fixed poses and intro times for screenshots.
   useEffect(() => {
@@ -310,6 +321,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
               visibility={visibility}
               revealFor={revealFor}
               introTime={introTime}
+              focusLang={focusLang}
             />
           )}
         </group>
