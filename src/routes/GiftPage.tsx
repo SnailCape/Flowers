@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LanguageChips } from '../components/LanguageChips';
 import { ShareError } from '../lib/shareCodec';
 import { BouquetStage } from '../render/BouquetStage';
 import { useBouquetBuilder } from '../render/useBouquetBuilder';
@@ -20,6 +21,7 @@ export function GiftPage({ data }: GiftPageProps) {
     (s) => s.shared !== null && s.bouquet?.photoVersion === s.photoVersion,
   );
   const [error, setError] = useState<string | null>(null);
+  const ready = hasShared && !introPlaying;
 
   useEffect(() => {
     let cancelled = false;
@@ -55,13 +57,23 @@ export function GiftPage({ data }: GiftPageProps) {
       <section aria-label="Your bouquet" className="absolute inset-0">
         {hasShared && <BouquetStage className="h-full w-full cursor-grab active:cursor-grabbing" />}
       </section>
-      <p
-        className={`pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-8 text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl 2xl:text-4xl ${
-          hasShared && !introPlaying ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        {caption}
-      </p>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 sm:pb-8">
+        <p
+          className={`text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl 2xl:text-4xl ${
+            ready ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          {caption}
+        </p>
+        <div
+          inert={!ready}
+          className={`pointer-events-auto transition-opacity delay-300 duration-500 ease-soft ${
+            ready ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
+        >
+          <LanguageChips />
+        </div>
+      </div>
     </main>
   );
 }

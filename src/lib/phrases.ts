@@ -22,3 +22,8 @@ export const LAYOUT_SEED = 20261216;
 export const GLYPH_ALPHABET: readonly string[] = [
   ...new Set([...PHRASE_CELLS.flat().filter((c) => c !== ' '), HEART]),
 ];
+
+/** BCP 47 tag per language (indexed like LANGUAGES), so screen readers pronounce each phrase right. */
+export function langTag(lang: number): string {
+  return ['en', 'nl', 'tr', 'es-MX', 'hy'][lang] ?? 'en';
+}
