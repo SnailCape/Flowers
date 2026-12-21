@@ -4,6 +4,7 @@ import { loadPhoto, PhotoError } from '../components/loadPhoto';
 import { BouquetStage } from '../render/BouquetStage';
 import { useBouquetBuilder } from '../render/useBouquetBuilder';
 import { useBouquetStore } from '../store/useBouquetStore';
+import { canHover, useAutoHide } from './useAutoHide';
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
 
@@ -11,10 +12,18 @@ const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Fi
 const startsWide = () =>
   typeof window === 'undefined' || window.matchMedia('(width >= 860px)').matches;
 
-/** The chrome waits for the bouquet: invisible and unclickable during the intro. */
-const appear = (shown: boolean) =>
+/**
+ * The chrome waits for the bouquet: invisible and unclickable during the
+ * intro. `faded` controls step back (zoomed in, or left alone) but come right
+ * back under the mouse or keyboard focus.
+ */
+const appear = (shown: boolean, faded = false) =>
   `transition-[opacity,transform] duration-500 ease-soft ${
-    shown ? 'opacity-100' : 'pointer-events-none opacity-0'
+    !shown
+      ? 'pointer-events-none opacity-0'
+      : faded
+        ? 'opacity-0 hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100'
+        : 'opacity-100'
   }`;
 
 export function EditorPage() {
@@ -30,6 +39,20 @@ export function EditorPage() {
   const ready = !introPlaying;
   // Zoomed in to read the words: the title and caption step aside.
   const zoomed = useBouquetStore((s) => s.zoomed);
+  const [hover] = useState(canHover);
+
+  // Edit controls step aside when zoomed in, and after 10 s without the mouse over them.
+  // With a mouse they only fade (hovering brings them back); on touch screens the
+  // sheet tucks away and Edit bouquet brings it back.
+  const panelAuto = useAutoHide(ready && panelOpen);
+  const panelAway = zoomed || panelAuto.idle;
+  const panelShown = ready && panelOpen && (hover || !panelAway);
+  const editShown = ready && !panelShown && (hover || !zoomed);
+  const editAuto = useAutoHide(editShown);
+  const openPanel = () => {
+    setPanelOpen(true);
+    panelAuto.wake();
+  };
 
   // Coming back from a gift link in the same tab: return to the editor's own photo.
   useEffect(() => {
@@ -109,12 +132,14 @@ export function EditorPage() {
       {/* Shown while the panel is closed. */}
       <button
         type="button"
-        inert={!ready || panelOpen}
-        onClick={() => setPanelOpen(true)}
+        inert={!editShown}
+        onClick={openPanel}
+        {...editAuto.bind}
         aria-controls="controls"
-        aria-expanded={panelOpen}
+        aria-expanded={panelShown}
         className={`absolute top-4 right-4 min-h-11 rounded-lg border border-ink/10 bg-panel px-4 text-sm font-medium text-ink hover:border-ink/20 hover:bg-raised sm:top-6 sm:right-6 ${appear(
-          ready && !panelOpen,
+          editShown,
+          hover && (zoomed || editAuto.idle),
         )}`}
       >
         Edit bouquet
@@ -123,10 +148,12 @@ export function EditorPage() {
       <aside
         id="controls"
         aria-label="Controls"
-        inert={!ready || !panelOpen}
+        inert={!panelShown}
+        {...panelAuto.bind}
         className={`panel-scroll absolute inset-x-0 bottom-0 max-h-[64dvh] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-ink/10 bg-panel p-5 wide:inset-x-auto wide:top-4 wide:right-4 wide:bottom-4 wide:max-h-none wide:w-(--panel-w) wide:rounded-2xl wide:border 2xl:top-6 2xl:right-6 2xl:bottom-6 ${appear(
-          ready && panelOpen,
-        )} ${ready && panelOpen ? 'translate-0' : 'translate-y-4 wide:translate-x-4 wide:translate-y-0'}`}
+          panelShown,
+          hover && panelAway,
+        )} ${panelShown ? 'translate-0' : 'translate-y-4 wide:translate-x-4 wide:translate-y-0'}`}
       >
         <div className="mb-4 flex items-center justify-between">
           <p className="text-sm text-soft">Edit bouquet</p>

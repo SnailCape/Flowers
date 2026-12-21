@@ -25,7 +25,7 @@ export const SETTING = {
   hearts: 3,
   /** Bit i set = language i shown. */
   visible: 4,
-  /** Glass dome and sparkles (1 = on; missing = on). */
+  /** Snow globe around the bouquet (1 = on; missing = on). */
   dome: 5,
 } as const;
 

@@ -52,7 +52,7 @@ export interface BouquetState {
   shared: SharedBouquet | null;
   visible: boolean[];
   showHearts: boolean;
-  /** Glass dome and sparkles around the bouquet. */
+  /** The snow globe around the bouquet (stored as "dome" in links). */
   showDome: boolean;
   search: string;
   /** Language whose phrases glow while the rest dim (tapped in the list), or null. */

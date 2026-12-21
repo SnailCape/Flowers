@@ -8,8 +8,8 @@ import { INTRO, planReveal, type RevealPlan } from '../lib/reveal';
 import { searchLanguages } from '../lib/search';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
-import { domeExtent, domeShape } from './domeParts';
-import { GlassDome } from './GlassDome';
+import { globeExtent, globeShape } from './globeParts';
+import { SnowGlobe } from './SnowGlobe';
 import {
   createPointerField,
   pointerCancel,
@@ -61,11 +61,11 @@ interface StageView {
   /** The framed view at scale 1, refreshed every frame; input maps through it. */
   frame: Frame;
   /** Dome framing and fade, 0–1, easing toward the toggle. */
-  dome: number;
+  globe: number;
 }
 
-/** The dome fades out between these zoom levels, so close-up words read clean. */
-const DOME_ZOOM_FADE = [1.4, 2.6] as const;
+/** The globe fades out between these zoom levels, so close-up words read clean. */
+const GLOBE_ZOOM_FADE = [1.4, 2.6] as const;
 
 /** A running formation intro for one set of buffers. */
 interface Intro {
@@ -140,25 +140,25 @@ function CameraRig({
   showDome: boolean;
 }) {
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
-  const jar = useMemo(() => domeExtent(domeShape(buffers.extent)), [buffers]);
+  const globeFrame = useMemo(() => globeExtent(globeShape(buffers)), [buffers]);
   useFrame(({ camera }, dt) => {
     const cam = camera as PerspectiveCamera;
     const view = viewRef.current;
     const step = Math.min(dt, 0.1);
-    // Ease the dome in or out, and the framing with it, so toggling it never jumps.
+    // Ease the globe in or out, and the framing with it, so toggling it never jumps.
     const goal = showDome ? 1 : 0;
-    view.dome += Math.sign(goal - view.dome) * Math.min(step * 1.6, Math.abs(goal - view.dome));
-    const k = easeInOut(view.dome);
+    view.globe += Math.sign(goal - view.globe) * Math.min(step * 1.6, Math.abs(goal - view.globe));
+    const k = easeInOut(view.globe);
     const b = buffers.extent;
     const extent = {
-      x: b.x + (jar.x - b.x) * k,
-      y: b.y + (jar.y - b.y) * k,
-      z: b.z + (jar.z - b.z) * k,
+      x: b.x + (globeFrame.x - b.x) * k,
+      y: b.y + (globeFrame.y - b.y) * k,
+      z: b.z + (globeFrame.z - b.z) * k,
     };
     const fit = fitDistance(extent, aspect);
     const end = fit.dist;
-    // Center on the jar as it fades in (it rises higher above the bouquet than below).
-    const endY = jar.center * k - end * HALF_FOV_TAN * fit.lift;
+    // Center on the globe and its base as they fade in.
+    const endY = globeFrame.center * k - end * HALF_FOV_TAN * fit.lift;
     view.frame = { halfH: end * HALF_FOV_TAN, aspect };
     easeZoom(view.shown, view.target, 1 - Math.exp(-step * 12));
     const z = view.shown;
@@ -286,7 +286,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
     target: createZoom(),
     shown: createZoom(),
     frame: { halfH: 1, aspect: 1 },
-    dome: showDome ? 1 : 0,
+    globe: showDome ? 1 : 0,
   });
   const zoomed = useBouquetStore((s) => s.zoomed);
   /** Touch points on the stage, for pinch zoom. */
@@ -318,12 +318,12 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const resetZoom = useCallback(() => setZoom(createZoom()), [setZoom]);
 
   /** Dome visibility this frame: the toggle, the end of the intro, and zoom. */
-  const domeAmount = useCallback(() => {
+  const globeAmount = useCallback(() => {
     const v = view.current;
     const intro = clamp01((introTime() - (INTRO.total - 1.8)) / 1.6);
-    const [from, to] = DOME_ZOOM_FADE;
+    const [from, to] = GLOBE_ZOOM_FADE;
     const zoom = 1 - clamp01((v.shown.scale - from) / (to - from));
-    return easeInOut(v.dome) * intro * zoom;
+    return easeInOut(v.globe) * intro * zoom;
   }, [introTime]);
 
   const startIntro = useCallback((buffers: GlyphBuffers) => {
@@ -516,7 +516,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
       >
         <group ref={group}>
           {bouquet && (
-            <GlassDome buffers={bouquet.buffers} amount={domeAmount} reducedMotion={reduced} />
+            <SnowGlobe buffers={bouquet.buffers} amount={globeAmount} reducedMotion={reduced} />
           )}
           {bouquet && atlas && (
             <GlyphCloud

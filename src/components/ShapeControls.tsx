@@ -92,7 +92,7 @@ export function ShapeControls() {
           onChange={() => set({ showDome: !showDome })}
           className="size-5 cursor-pointer accent-rose"
         />
-        <span className={ui.label}>Glass dome and sparkles</span>
+        <span className={ui.label}>Snow globe</span>
       </label>
     </div>
   );
