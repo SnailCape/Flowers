@@ -25,6 +25,8 @@ export const SETTING = {
   hearts: 3,
   /** Bit i set = language i shown. */
   visible: 4,
+  /** Glass dome and sparkles (1 = on; missing = on). */
+  dome: 5,
 } as const;
 
 export interface SharedBouquet {

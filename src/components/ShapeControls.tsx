@@ -16,6 +16,7 @@ export function ShapeControls() {
   const tolerance = useBouquetStore((s) => s.tolerance);
   const autoCut = useBouquetStore((s) => s.autoCut);
   const motion = useBouquetStore((s) => s.motion);
+  const showDome = useBouquetStore((s) => s.showDome);
   const set = useBouquetStore((s) => s.set);
   const reduced = usePrefersReducedMotion();
   const motionId = useId();
@@ -78,12 +79,21 @@ export function ShapeControls() {
             </option>
           ))}
         </select>
-        {reduced && (
-          <p className={ui.hint}>
-            Your device asks for reduced motion, so the bouquet stays still. Drag it to turn it.
-          </p>
-        )}
+        <p className={ui.hint}>
+          {reduced
+            ? 'Your device asks for reduced motion, so the bouquet stays still. Drag to turn it; scroll or pinch to zoom.'
+            : 'Drag to turn it; scroll or pinch to zoom in on the words.'}
+        </p>
       </div>
+      <label className="-mx-3 flex min-h-tap cursor-pointer items-center gap-3 rounded-lg px-3 transition-colors hover:bg-ink/5">
+        <input
+          type="checkbox"
+          checked={showDome}
+          onChange={() => set({ showDome: !showDome })}
+          className="size-5 cursor-pointer accent-rose"
+        />
+        <span className={ui.label}>Glass dome and sparkles</span>
+      </label>
     </div>
   );
 }

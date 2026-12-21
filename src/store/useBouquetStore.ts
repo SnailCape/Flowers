@@ -52,6 +52,8 @@ export interface BouquetState {
   shared: SharedBouquet | null;
   visible: boolean[];
   showHearts: boolean;
+  /** Glass dome and sparkles around the bouquet. */
+  showDome: boolean;
   search: string;
   /** Language whose phrases glow while the rest dim (tapped in the list), or null. */
   focusLang: number | null;
@@ -63,12 +65,23 @@ export interface BouquetState {
   introFor: number | null;
   /** True while the formation intro runs. */
   introPlaying: boolean;
+  /** The stage is zoomed in (shows the Reset zoom button). */
+  zoomed: boolean;
 
   set: (
     patch: Partial<
       Pick<
         BouquetState,
-        'cols' | 'depth' | 'tolerance' | 'autoCut' | 'motion' | 'caption' | 'search' | 'showHearts'
+        | 'cols'
+        | 'depth'
+        | 'tolerance'
+        | 'autoCut'
+        | 'motion'
+        | 'caption'
+        | 'search'
+        | 'showHearts'
+        | 'showDome'
+        | 'zoomed'
       >
     >,
   ) => void;
@@ -94,6 +107,7 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
   shared: null,
   visible: LANGUAGES.map(() => true),
   showHearts: true,
+  showDome: true,
   search: '',
   focusLang: null,
   bouquet: null,
@@ -102,6 +116,7 @@ export const useBouquetStore = create<BouquetState>()((set, get) => ({
   introFor: 0,
   // Until the first bouquet decides (reduced motion or not), keep the caption hidden.
   introPlaying: true,
+  zoomed: false,
 
   set: (patch) => set(patch),
   // A new photo gets its own automatic cut, even if the last one was hand-tuned.

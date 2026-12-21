@@ -8,8 +8,11 @@ import { INTRO, planReveal, type RevealPlan } from '../lib/reveal';
 import { searchLanguages } from '../lib/search';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
+import { domeExtent, domeShape } from './domeParts';
+import { GlassDome } from './GlassDome';
 import {
   createPointerField,
+  pointerCancel,
   pointerDown,
   pointerLeave,
   pointerMove,
@@ -20,6 +23,16 @@ import {
 import { GlyphCloud } from './GlyphCloud';
 import { SHOW_ALL } from './glyphMaterial';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+import {
+  createZoom,
+  easeZoom,
+  panBy,
+  wheelFactor,
+  ZOOM,
+  zoomAt,
+  type Frame,
+  type ZoomView,
+} from './zoom';
 
 const FOV = 32;
 const HALF_FOV_TAN = Math.tan(((FOV / 2) * Math.PI) / 180);
@@ -38,6 +51,21 @@ interface Pose {
   /** Set by tests through window.__flowers: holds a fixed pose. */
   frozen: boolean;
 }
+
+/** Camera state shared by the rig, the motion and the input handlers. */
+interface StageView {
+  /** Where zoom input wants the view. */
+  target: ZoomView;
+  /** What the camera shows now (eases toward target). */
+  shown: ZoomView;
+  /** The framed view at scale 1, refreshed every frame; input maps through it. */
+  frame: Frame;
+  /** Dome framing and fade, 0–1, easing toward the toggle. */
+  dome: number;
+}
+
+/** The dome fades out between these zoom levels, so close-up words read clean. */
+const DOME_ZOOM_FADE = [1.4, 2.6] as const;
 
 /** A running formation intro for one set of buffers. */
 interface Intro {
@@ -67,19 +95,28 @@ function useAtlas(): GlyphAtlas | null {
   return atlas;
 }
 
-/** Camera distance that fits the whole bouquet: its height, and its turning width. */
 /** Share of the screen height the finished bouquet fills; the rest is air and caption. */
 const FRAME_FILL = 0.8;
 /** Lift the bouquet by this share of the half-height, so the caption sits under it. */
 const FRAME_LIFT = 0.1;
 
-function fitDistance(extent: GlyphBuffers['extent'], aspect: number): number {
+/**
+ * Camera distance that fits the bouquet, and how far to lift it: only when the
+ * height decides the fit; on narrow screens there is room under it already.
+ */
+function fitDistance(
+  extent: GlyphBuffers['extent'],
+  aspect: number,
+): { dist: number; lift: number } {
   const radiusXZ = Math.hypot(extent.x, extent.z);
   // Letters are CELL_H tall, so pad the height by one cell.
   const distH = ((extent.y + 1.8) * 1.04) / FRAME_FILL / HALF_FOV_TAN;
   const distW = (radiusXZ * 1.02) / (HALF_FOV_TAN * aspect);
   // Distances are to the center plane; the nearest letters sit z in front of it.
-  return Math.max(distH, distW) + extent.z * 0.5;
+  const dist = Math.max(distH, distW) + extent.z * 0.5;
+  // Fade the lift out as the width takes over, so resizing never jumps.
+  const lift = FRAME_LIFT * Math.min(1, Math.max(0, (distH - distW * 0.85) / (distW * 0.15)));
+  return { dist, lift };
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -93,18 +130,40 @@ function CameraRig({
   buffers,
   introRef,
   introTime,
+  viewRef,
+  showDome,
 }: {
   buffers: GlyphBuffers;
   introRef: RefObject<Intro | null>;
   introTime: () => number;
+  viewRef: RefObject<StageView>;
+  showDome: boolean;
 }) {
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
-  useFrame(({ camera }) => {
+  const jar = useMemo(() => domeExtent(domeShape(buffers.extent)), [buffers]);
+  useFrame(({ camera }, dt) => {
     const cam = camera as PerspectiveCamera;
-    const end = fitDistance(buffers.extent, aspect);
-    const endY = -end * HALF_FOV_TAN * FRAME_LIFT;
-    let target = { x: 0, y: endY, z: 0 };
-    let dist = end;
+    const view = viewRef.current;
+    const step = Math.min(dt, 0.1);
+    // Ease the dome in or out, and the framing with it, so toggling it never jumps.
+    const goal = showDome ? 1 : 0;
+    view.dome += Math.sign(goal - view.dome) * Math.min(step * 1.6, Math.abs(goal - view.dome));
+    const k = easeInOut(view.dome);
+    const b = buffers.extent;
+    const extent = {
+      x: b.x + (jar.x - b.x) * k,
+      y: b.y + (jar.y - b.y) * k,
+      z: b.z + (jar.z - b.z) * k,
+    };
+    const fit = fitDistance(extent, aspect);
+    const end = fit.dist;
+    // Center on the jar as it fades in (it rises higher above the bouquet than below).
+    const endY = jar.center * k - end * HALF_FOV_TAN * fit.lift;
+    view.frame = { halfH: end * HALF_FOV_TAN, aspect };
+    easeZoom(view.shown, view.target, 1 - Math.exp(-step * 12));
+    const z = view.shown;
+    let target = { x: z.x, y: endY + z.y, z: 0 };
+    let dist = end / z.scale;
     const intro = introRef.current;
     if (intro && intro.buffers === buffers) {
       const s = intro.plan.seedCenter;
@@ -133,12 +192,14 @@ function Motion({
   group,
   poseRef,
   introRef,
+  viewRef,
   motion,
   onIntroDone,
 }: {
   group: RefObject<Group | null>;
   poseRef: RefObject<Pose>;
   introRef: RefObject<Intro | null>;
+  viewRef: RefObject<StageView>;
   motion: Motion;
   onIntroDone: () => void;
 }) {
@@ -159,7 +220,8 @@ function Motion({
     }
 
     const auto = !p.frozen && !p.dragging && t >= p.resumeAt;
-    const step = Math.min(dt, 0.1);
+    // Zoomed in, turn slower so the words under the camera can be read.
+    const step = Math.min(dt, 0.1) / viewRef.current.shown.scale ** 1.5;
     if (auto && motion === 'spin') {
       p.y += SPIN_SPEED * step;
       p.x += (0 - p.x) * Math.min(1, step * 1.5);
@@ -189,6 +251,13 @@ function sample(e: React.PointerEvent<HTMLElement>): PointerSample {
   };
 }
 
+/** Distance between the first two touch points, and their midpoint. */
+function pinchOf(points: Map<number, { x: number; y: number }>) {
+  const [a, b] = [...points.values()];
+  if (!a || !b) return { dist: 1, x: a?.x ?? 0, y: a?.y ?? 0 };
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
 interface BouquetStageProps {
   className?: string;
   /** Gift mode: always spin unless reduced motion is on. */
@@ -203,6 +272,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const search = useBouquetStore((s) => s.search);
   const introPlaying = useBouquetStore((s) => s.introPlaying);
   const focusLang = useBouquetStore((s) => s.focusLang);
+  const showDome = useBouquetStore((s) => s.showDome);
   const reduced = usePrefersReducedMotion();
   const atlas = useAtlas();
   const group = useRef<Group>(null);
@@ -211,6 +281,17 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const clock = useRef<{ elapsedTime: number } | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
   const field = useRef<PointerField>(createPointerField());
+  const stage = useRef<HTMLDivElement>(null);
+  const view = useRef<StageView>({
+    target: createZoom(),
+    shown: createZoom(),
+    frame: { halfH: 1, aspect: 1 },
+    dome: showDome ? 1 : 0,
+  });
+  const zoomed = useBouquetStore((s) => s.zoomed);
+  /** Touch points on the stage, for pinch zoom. */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; x: number; y: number } | null>(null);
 
   const motion: Motion = reduced ? 'still' : (motionOverride ?? storeMotion);
   const visibility = useMemo<VisibilityState>(
@@ -230,8 +311,26 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
     [],
   );
 
+  const setZoom = useCallback((next: ZoomView) => {
+    view.current.target = next;
+    useBouquetStore.getState().set({ zoomed: next.scale > 1.01 });
+  }, []);
+  const resetZoom = useCallback(() => setZoom(createZoom()), [setZoom]);
+
+  /** Dome visibility this frame: the toggle, the end of the intro, and zoom. */
+  const domeAmount = useCallback(() => {
+    const v = view.current;
+    const intro = clamp01((introTime() - (INTRO.total - 1.8)) / 1.6);
+    const [from, to] = DOME_ZOOM_FADE;
+    const zoom = 1 - clamp01((v.shown.scale - from) / (to - from));
+    return easeInOut(v.dome) * intro * zoom;
+  }, [introTime]);
+
   const startIntro = useCallback((buffers: GlyphBuffers) => {
     intro.current = { buffers, plan: planReveal(buffers), startMs: null, frozenAt: null };
+    view.current.target = createZoom();
+    view.current.shown = createZoom();
+    useBouquetStore.getState().set({ zoomed: false });
     Object.assign(pose.current, { x: 0, y: 0, frozen: false });
     useBouquetStore.getState().setIntroPlaying(true);
   }, []);
@@ -263,6 +362,39 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
       window.removeEventListener('pointerdown', skip);
     };
   }, [introPlaying, endIntro]);
+
+  // Scroll (or trackpad pinch) zooms toward the cursor. Needs a non-passive listener.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || introPlaying) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+      const ny = 1 - ((e.clientY - r.top) / Math.max(1, r.height)) * 2;
+      const v = view.current;
+      setZoom(zoomAt(v.target, wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey), nx, ny, v.frame));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [introPlaying, setZoom]);
+
+  // + and - zoom on the middle, 0 resets; ignored while typing in a field.
+  useEffect(() => {
+    if (introPlaying) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const v = view.current;
+      if (e.key === '+' || e.key === '=') setZoom(zoomAt(v.target, ZOOM.step, 0, 0, v.frame));
+      else if (e.key === '-' || e.key === '_')
+        setZoom(zoomAt(v.target, 1 / ZOOM.step, 0, 0, v.frame));
+      else if (e.key === '0') setZoom(createZoom());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [introPlaying, setZoom]);
 
   // Esc lets go of a focused language.
   useEffect(() => {
@@ -308,11 +440,41 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
     } catch {
       // Dragging still works while the pointer stays over the stage.
     }
+    if (e.pointerType === 'touch') touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size >= 2) {
+      // A second finger: stop turning and start a pinch.
+      pose.current.dragging = false;
+      last.current = null;
+      pointerCancel(field.current);
+      pinch.current = pinchOf(touches.current);
+      return;
+    }
     pose.current.dragging = true;
     last.current = { x: e.clientX, y: e.clientY };
     if (!introPlaying) pointerDown(field.current, sample(e), performance.now() / 1000);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const before = pinch.current;
+    if (before && touches.current.size >= 2) {
+      const now = pinchOf(touches.current);
+      const r = e.currentTarget.getBoundingClientRect();
+      const ndc = (x: number, y: number) => ({
+        x: ((x - r.left) / Math.max(1, r.width)) * 2 - 1,
+        y: 1 - ((y - r.top) / Math.max(1, r.height)) * 2,
+      });
+      const a = ndc(before.x, before.y);
+      const b = ndc(now.x, now.y);
+      const v = view.current;
+      if (!introPlaying) {
+        const zoomedIn = zoomAt(v.target, now.dist / Math.max(1, before.dist), b.x, b.y, v.frame);
+        setZoom(panBy(zoomedIn, b.x - a.x, b.y - a.y, v.frame));
+      }
+      pinch.current = now;
+      return;
+    }
     if (!introPlaying) pointerMove(field.current, sample(e));
     const p = pose.current;
     if (!p.dragging || !last.current) return;
@@ -321,6 +483,12 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
     last.current = { x: e.clientX, y: e.clientY };
   };
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    touches.current.delete(e.pointerId);
+    if (pinch.current) {
+      // Lifting one finger of a pinch neither taps nor turns.
+      if (touches.current.size < 2) pinch.current = null;
+      pointerCancel(field.current);
+    }
     if (!introPlaying) pointerUp(field.current, sample(e), performance.now() / 1000);
     pose.current.dragging = false;
     last.current = null;
@@ -329,7 +497,8 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
 
   return (
     <div
-      className={`relative touch-pan-y select-none ${className ?? ''}`}
+      ref={stage}
+      className={`relative touch-none select-none ${className ?? ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -346,6 +515,9 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
         aria-hidden
       >
         <group ref={group}>
+          {bouquet && (
+            <GlassDome buffers={bouquet.buffers} amount={domeAmount} reducedMotion={reduced} />
+          )}
           {bouquet && atlas && (
             <GlyphCloud
               buffers={bouquet.buffers}
@@ -359,15 +531,34 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
             />
           )}
         </group>
-        {bouquet && <CameraRig buffers={bouquet.buffers} introRef={intro} introTime={introTime} />}
+        {bouquet && (
+          <CameraRig
+            buffers={bouquet.buffers}
+            introRef={intro}
+            introTime={introTime}
+            viewRef={view}
+            showDome={showDome}
+          />
+        )}
         <Motion
           group={group}
           poseRef={pose}
           introRef={intro}
+          viewRef={view}
           motion={motion}
           onIntroDone={endIntro}
         />
       </Canvas>
+      {zoomed && !introPlaying && (
+        <button
+          type="button"
+          onClick={resetZoom}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-4 left-1/2 min-h-tap -translate-x-1/2 rounded-lg bg-panel/80 px-4 text-sm text-ink backdrop-blur-sm transition-colors duration-150 ease-soft hover:bg-raised focus-visible:outline-2 focus-visible:outline-ink"
+        >
+          Reset zoom
+        </button>
+      )}
       {introPlaying && (
         <button
           type="button"

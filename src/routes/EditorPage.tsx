@@ -28,6 +28,8 @@ export function EditorPage() {
   const [error, setError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(startsWide);
   const ready = !introPlaying;
+  // Zoomed in to read the words: the title and caption step aside.
+  const zoomed = useBouquetStore((s) => s.zoomed);
 
   // Coming back from a gift link in the same tab: return to the editor's own photo.
   useEffect(() => {
@@ -73,7 +75,7 @@ export function EditorPage() {
 
       <header
         inert={!ready}
-        className={`pointer-events-none absolute top-0 left-0 max-w-[calc(100%-10rem)] p-4 sm:p-6 ${appear(ready)}`}
+        className={`pointer-events-none absolute top-0 left-0 max-w-[calc(100%-10rem)] p-4 sm:p-6 ${appear(ready && !zoomed)}`}
       >
         <h1 className="text-xl leading-tight sm:text-2xl">Flowers for you</h1>
         <p className="mt-1 text-sm text-soft">
@@ -83,7 +85,7 @@ export function EditorPage() {
 
       <p
         className={`pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-8 text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl 2xl:text-4xl ${
-          ready ? 'opacity-100' : 'opacity-0'
+          ready && !zoomed ? 'opacity-100' : 'opacity-0'
         } ${panelOpen ? 'wide:px-[calc(var(--panel-w)+3rem)]' : ''}`}
       >
         {caption}

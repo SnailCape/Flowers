@@ -22,6 +22,8 @@ export function GiftPage({ data }: GiftPageProps) {
   );
   const [error, setError] = useState<string | null>(null);
   const ready = hasShared && !introPlaying;
+  // Zoomed in to read the words: the caption steps aside (the language chips stay).
+  const zoomed = useBouquetStore((s) => s.zoomed);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +62,7 @@ export function GiftPage({ data }: GiftPageProps) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 sm:pb-8">
         <p
           className={`text-center font-display text-2xl font-semibold break-words text-ink transition-opacity duration-700 ease-soft sm:text-3xl 2xl:text-4xl ${
-            ready ? 'opacity-100' : 'opacity-0'
+            ready && !zoomed ? 'opacity-100' : 'opacity-0'
           }`}
         >
           {caption}
