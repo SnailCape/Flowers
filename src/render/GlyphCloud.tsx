@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Mesh, type InstancedBufferGeometry } from 'three';
 import type { VisibilityState } from '../lib/opacity';
 import type { GlyphBuffers } from '../lib/packGlyphs';
 import type { GlyphAtlas } from './glyphAtlas';
 import { createGlyphGeometry, setRevealTimes, updateOpacity } from './glyphGeometry';
 import { createGlyphMaterial, createSharedUniforms, NO_FOCUS } from './glyphMaterial';
+import type { PointerField } from './pointerField';
 
 interface GlyphCloudProps {
   buffers: GlyphBuffers;
@@ -17,7 +18,14 @@ interface GlyphCloudProps {
   introTime: () => number;
   /** Language whose phrases glow while the rest dim, or null. */
   focusLang: number | null;
+  /** Cursor, held finger and tap ripples, written by the stage's pointer handlers. */
+  pointerRef: RefObject<PointerField>;
+  /** Reduced motion: touch brightens letters and grows them gently; no lift or ripples. */
+  reducedMotion: boolean;
 }
+
+/** Seconds for the cursor glow to fade in or out. */
+const HOVER_FADE = 0.25;
 
 /** Seconds for the focus glow to fade fully in or out. */
 const FOCUS_FADE = 0.35;
@@ -30,6 +38,8 @@ export function GlyphCloud({
   revealFor,
   introTime,
   focusLang,
+  pointerRef,
+  reducedMotion,
 }: GlyphCloudProps) {
   const geometry = useMemo(() => createGlyphGeometry(buffers), [buffers]);
   /** Reveal times currently uploaded; undefined = not yet uploaded for this geometry. */
@@ -44,7 +54,7 @@ export function GlyphCloud({
     applied.current = undefined;
   }, [geometry]);
 
-  useFrame((_, dt) => {
+  useFrame(({ size }, dt) => {
     // Upload reveal times when an intro starts or ends for these buffers.
     const want = revealFor(buffers);
     if (want !== applied.current) {
@@ -53,6 +63,13 @@ export function GlyphCloud({
     }
     layer.setTime(introTime());
     layer.stepFocus(focusLang ?? NO_FOCUS, Math.min(dt, 0.1) / FOCUS_FADE);
+    layer.stepPointer(pointerRef.current, {
+      step: Math.min(dt, 0.1) / HOVER_FADE,
+      width: size.width,
+      height: size.height,
+      now: performance.now() / 1000,
+      motion: reducedMotion ? 0 : 1,
+    });
   });
 
   useEffect(
@@ -90,6 +107,23 @@ function createLayer(geometry: InstancedBufferGeometry, atlas: GlyphAtlas) {
     front,
     setTime(t: number) {
       shared.uTime.value = t;
+    },
+    /** Copy the pointer field into the uniforms and ease the cursor glow in or out. */
+    stepPointer(
+      field: PointerField,
+      f: { step: number; width: number; height: number; now: number; motion: number },
+    ) {
+      const u = shared;
+      u.uPointer.value.set(field.x, field.y);
+      const goal = field.hover ? 1 : 0;
+      u.uHover.value +=
+        Math.sign(goal - u.uHover.value) * Math.min(f.step, Math.abs(goal - u.uHover.value));
+      u.uResolution.value.set(f.width, f.height);
+      // About a phrase's width on a phone, a little more on big screens.
+      u.uReach.value = Math.min(190, Math.max(90, Math.min(f.width, f.height) * 0.16));
+      u.uRipples.value.set(field.ripples);
+      u.uNow.value = f.now;
+      u.uMotion.value = f.motion;
     },
     /**
      * Ease the focus toward `target`. Switching languages fades the old one

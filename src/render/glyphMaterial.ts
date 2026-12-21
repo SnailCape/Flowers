@@ -1,5 +1,6 @@
 import { NormalBlending, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
 import { INTRO } from '../lib/reveal';
+import { NO_RIPPLE, RIPPLE_SLOTS } from './pointerField';
 import { CELL_H } from '../lib/types';
 
 /**
@@ -21,7 +22,18 @@ import { CELL_H } from '../lib/types';
  * Language focus: uFocusLang picks one language (aLang) and uFocus (0 … 1)
  * fades the effect in. Its letters come to full strength, grow 18%, brighten
  * and get a soft halo; every other letter (♥ included) dims to 15%.
+ *
+ * Touch: front-facing letters near the cursor or a held finger (uPointer,
+ * faded by uHover) lift toward the viewer, grow and brighten, falling off
+ * over uReach screen pixels. Each tap sends a ring outward (uRipples: x, y,
+ * start time); letters on the ring do the same as it passes. uMotion = 0
+ * (reduced motion) keeps the brightening and a gentle grow, without lift or rings.
  */
+/** Ring waves from taps: seconds alive, speed and ring half-width in screen px. */
+export const RIPPLE = { life: 1.8, speed: 480, width: 46 } as const;
+/** Cursor touch: lift toward the viewer (world units) and extra size at full strength. */
+export const TOUCH = { lift: 8, grow: 0.9 } as const;
+
 const vertexShader = /* glsl */ `
   uniform vec2 uGrid;
   uniform vec2 uSize;
@@ -32,6 +44,34 @@ const vertexShader = /* glsl */ `
   uniform vec3 uGold;
   uniform float uFocusLang;
   uniform float uFocus;
+  uniform vec2 uPointer;
+  uniform float uHover;
+  uniform float uReach;
+  uniform vec2 uResolution;
+  uniform vec3 uRipples[${RIPPLE_SLOTS}];
+  uniform float uNow;
+  uniform float uMotion;
+
+  const float RIPPLE_LIFE = ${RIPPLE.life.toFixed(2)};
+  const float RIPPLE_SPEED = ${RIPPLE.speed.toFixed(1)};
+  const float RIPPLE_WIDTH = ${RIPPLE.width.toFixed(1)};
+  const float LIFT = ${TOUCH.lift.toFixed(2)};
+  const float GROW = ${TOUCH.grow.toFixed(2)};
+
+  /** How strongly the cursor and any passing ripple touch a letter at screen point sp. */
+  float touchAt(vec2 sp) {
+    vec2 px = 0.5 * uResolution;
+    float h = 1.0 - smoothstep(0.0, uReach, length((sp - uPointer) * px));
+    float k = h * h * uHover;
+    for (int i = 0; i < ${RIPPLE_SLOTS}; i++) {
+      float t = uNow - uRipples[i].z;
+      if (t <= 0.0 || t >= RIPPLE_LIFE) continue;
+      float d = length((sp - uRipples[i].xy) * px) - t * RIPPLE_SPEED;
+      float ring = exp(-d * d / (RIPPLE_WIDTH * RIPPLE_WIDTH)) * (1.0 - t / RIPPLE_LIFE);
+      k = max(k, ring * uMotion);
+    }
+    return k;
+  }
 
   attribute vec3 aOffset;
   attribute vec2 aNormal;
@@ -67,7 +107,18 @@ const vertexShader = /* glsl */ `
     vGlow = front ? glow : 0.0;
 
     vec4 mv = modelViewMatrix * vec4(aOffset, 1.0);
-    mv.xy += position.xy * uSize * mix(0.6, 1.0, shown) * (1.0 + 0.18 * glow);
+    float touch = 0.0;
+    if (front) {
+      vec4 clip = projectionMatrix * mv;
+      touch = touchAt(clip.xy / clip.w);
+    }
+    // Warm toward candle-white, come to full strength and pick up the soft halo.
+    vColor = mix(vColor, mix(vColor, vec3(1.0, 0.95, 0.84), 0.6), touch);
+    vAlpha = mix(vAlpha, max(vAlpha, shown * dim), touch);
+    vGlow = max(vGlow, 0.8 * touch);
+    mv.z += LIFT * touch * uMotion;
+    mv.xy += position.xy * uSize * mix(0.6, 1.0, shown) * (1.0 + 0.18 * glow)
+      * (1.0 + GROW * touch * mix(0.35, 1.0, uMotion));
     gl_Position = projectionMatrix * mv;
 
     float col = mod(aGlyph, uGrid.x);
@@ -109,10 +160,36 @@ export interface SharedUniforms {
   readonly uFocusLang: { value: number };
   /** How far the focus effect has faded in, 0 … 1. */
   readonly uFocus: { value: number };
+  readonly uPointer: { value: Vector2 };
+  /** Cursor influence, 0 … 1 (fades in and out). */
+  readonly uHover: { value: number };
+  /** Cursor reach in screen px. */
+  readonly uReach: { value: number };
+  /** Drawing buffer size in px, for screen distances. */
+  readonly uResolution: { value: Vector2 };
+  /** RIPPLE_SLOTS × (x, y, start s), flat. */
+  readonly uRipples: { value: Float32Array };
+  /** Now, on the same clock as ripple start times (s). */
+  readonly uNow: { value: number };
+  /** 1 = full touch motion, 0 = reduced motion (glow only). */
+  readonly uMotion: { value: number };
 }
 
 export function createSharedUniforms(): SharedUniforms {
-  return { uTime: { value: SHOW_ALL }, uFocusLang: { value: NO_FOCUS }, uFocus: { value: 0 } };
+  const ripples = new Float32Array(RIPPLE_SLOTS * 3);
+  for (let i = 0; i < RIPPLE_SLOTS; i++) ripples[i * 3 + 2] = NO_RIPPLE;
+  return {
+    uTime: { value: SHOW_ALL },
+    uFocusLang: { value: NO_FOCUS },
+    uFocus: { value: 0 },
+    uPointer: { value: new Vector2() },
+    uHover: { value: 0 },
+    uReach: { value: 110 },
+    uResolution: { value: new Vector2(1, 1) },
+    uRipples: { value: ripples },
+    uNow: { value: 0 },
+    uMotion: { value: 1 },
+  };
 }
 
 export function createGlyphMaterial(
@@ -132,6 +209,13 @@ export function createGlyphMaterial(
       uTime: shared.uTime,
       uFocusLang: shared.uFocusLang,
       uFocus: shared.uFocus,
+      uPointer: shared.uPointer,
+      uHover: shared.uHover,
+      uReach: shared.uReach,
+      uResolution: shared.uResolution,
+      uRipples: shared.uRipples,
+      uNow: shared.uNow,
+      uMotion: shared.uMotion,
       uFade: { value: INTRO.fade },
       uHold: { value: INTRO.hold },
       // Gold #ffc861 as raw sRGB: this shader writes colors without conversion, like aColor.

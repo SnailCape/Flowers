@@ -8,6 +8,15 @@ import { INTRO, planReveal, type RevealPlan } from '../lib/reveal';
 import { searchLanguages } from '../lib/search';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
+import {
+  createPointerField,
+  pointerDown,
+  pointerLeave,
+  pointerMove,
+  pointerUp,
+  type PointerField,
+  type PointerSample,
+} from './pointerField';
 import { GlyphCloud } from './GlyphCloud';
 import { SHOW_ALL } from './glyphMaterial';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
@@ -168,6 +177,18 @@ function Motion({
   return null;
 }
 
+/** Pointer event → normalized device coordinates within the stage. */
+function sample(e: React.PointerEvent<HTMLElement>): PointerSample {
+  const r = e.currentTarget.getBoundingClientRect();
+  return {
+    x: ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1,
+    y: 1 - ((e.clientY - r.top) / Math.max(1, r.height)) * 2,
+    cx: e.clientX,
+    cy: e.clientY,
+    touch: e.pointerType === 'touch',
+  };
+}
+
 interface BouquetStageProps {
   className?: string;
   /** Gift mode: always spin unless reduced motion is on. */
@@ -189,6 +210,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const intro = useRef<Intro | null>(null);
   const clock = useRef<{ elapsedTime: number } | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
+  const field = useRef<PointerField>(createPointerField());
 
   const motion: Motion = reduced ? 'still' : (motionOverride ?? storeMotion);
   const visibility = useMemo<VisibilityState>(
@@ -279,18 +301,27 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   }, [pose, atlas, startIntro, endIntro]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      // Keep receiving moves when a drag leaves the stage. Browsers can refuse
+      // (e.g. the pointer is already gone); the press itself still counts.
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Dragging still works while the pointer stays over the stage.
+    }
     pose.current.dragging = true;
     last.current = { x: e.clientX, y: e.clientY };
+    if (!introPlaying) pointerDown(field.current, sample(e), performance.now() / 1000);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!introPlaying) pointerMove(field.current, sample(e));
     const p = pose.current;
     if (!p.dragging || !last.current) return;
     p.y += (e.clientX - last.current.x) * DRAG_SPEED;
     p.x = Math.max(-MAX_TILT, Math.min(MAX_TILT, p.x + (e.clientY - last.current.y) * DRAG_SPEED));
     last.current = { x: e.clientX, y: e.clientY };
   };
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!introPlaying) pointerUp(field.current, sample(e), performance.now() / 1000);
     pose.current.dragging = false;
     last.current = null;
     pose.current.resumeAt = (clock.current?.elapsedTime ?? 0) + RESUME_AFTER;
@@ -303,6 +334,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onPointerLeave={() => pointerLeave(field.current)}
     >
       <Canvas
         dpr={[1, 2]}
@@ -322,6 +354,8 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
               revealFor={revealFor}
               introTime={introTime}
               focusLang={focusLang}
+              pointerRef={field}
+              reducedMotion={reduced}
             />
           )}
         </group>
