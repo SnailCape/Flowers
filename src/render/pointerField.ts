@@ -76,6 +76,12 @@ export function pointerUp(f: PointerField, p: PointerSample, now: number): boole
   return true;
 }
 
+/** A second finger joined (a pinch): the press is no longer a tap, and nothing is pointed at. */
+export function pointerCancel(f: PointerField): void {
+  if (f.down) f.down.moved = true;
+  f.hover = false;
+}
+
 export function pointerLeave(f: PointerField): void {
   if (!f.down) f.hover = false;
 }

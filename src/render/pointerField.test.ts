@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPointerField,
   NO_RIPPLE,
+  pointerCancel,
   pointerDown,
   pointerLeave,
   pointerMove,
@@ -71,5 +72,16 @@ describe('pointer field', () => {
     // Ripples start on release (i + 0.1); the two oldest were replaced.
     const starts = rippleStarts(f).map((t) => Math.round((t ?? 0) * 10) / 10);
     expect(starts.sort((a, b) => a - b)).toEqual([2.1, 3.1, 4.1, 5.1]);
+  });
+});
+
+describe('pinch', () => {
+  it('a second finger turns the press into a non-tap and drops the glow', () => {
+    const f = createPointerField();
+    const at = { x: 0, y: 0, cx: 100, cy: 100, touch: true };
+    pointerDown(f, at, 1);
+    pointerCancel(f);
+    expect(f.hover).toBe(false);
+    expect(pointerUp(f, at, 1.1)).toBe(false);
   });
 });
