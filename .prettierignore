@@ -2,5 +2,3 @@ dist
 node_modules
 coverage
 package-lock.json
-# Owner-written; rewritten in stage 6
-README.md
