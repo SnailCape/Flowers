@@ -60,6 +60,8 @@ export interface Glyph {
   readonly color: RGB;
   /** Relative luminance 0 … 1 of color. */
   readonly lum: number;
+  /** Luminance 0 … 1 of the photo under the letter, before lifting (for Shading). */
+  readonly light: number;
   readonly lang: Lang;
   readonly instanceId: number;
 }

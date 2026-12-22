@@ -27,6 +27,8 @@ export const SETTING = {
   visible: 4,
   /** Snow globe around the bouquet (1 = on; missing = on). */
   dome: 5,
+  /** Shading slider, 0–100 (missing = none, as links made before it). */
+  shade: 6,
 } as const;
 
 export interface SharedBouquet {

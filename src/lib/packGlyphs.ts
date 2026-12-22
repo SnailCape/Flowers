@@ -17,6 +17,8 @@ export interface GlyphBuffers {
   readonly color: Uint8Array;
   /** Index into GLYPH_ALPHABET (= atlas cell) per glyph. */
   readonly glyph: Uint16Array;
+  /** Photo luminance under each glyph, 0–255 (see Glyph.light). */
+  readonly light: Uint8Array;
   readonly lang: Int8Array;
   readonly instanceId: Int32Array;
   /** Half extents of the bounding box, for framing the camera. */
@@ -30,6 +32,7 @@ export function packGlyphs(glyphs: readonly Glyph[]): GlyphBuffers {
   const normal = new Float32Array(n * 2);
   const color = new Uint8Array(n * 3);
   const glyph = new Uint16Array(n);
+  const light = new Uint8Array(n);
   const lang = new Int8Array(n);
   const instanceId = new Int32Array(n);
   const extent = { x: 0, y: 0, z: 0 };
@@ -41,6 +44,7 @@ export function packGlyphs(glyphs: readonly Glyph[]): GlyphBuffers {
     const ci = ALPHABET_INDEX.get(g.char);
     if (ci === undefined) throw new Error(`Character not in the glyph alphabet: ${g.char}`);
     glyph[i] = ci;
+    light[i] = Math.round(Math.min(1, Math.max(0, g.light)) * 255);
     lang[i] = g.lang;
     instanceId[i] = g.instanceId;
     extent.x = Math.max(extent.x, Math.abs(g.x));
@@ -48,12 +52,12 @@ export function packGlyphs(glyphs: readonly Glyph[]): GlyphBuffers {
     extent.z = Math.max(extent.z, Math.abs(g.z));
   });
 
-  return { count: n, position, normal, color, glyph, lang, instanceId, extent };
+  return { count: n, position, normal, color, glyph, light, lang, instanceId, extent };
 }
 
 /** The typed arrays inside, for postMessage transfer lists. */
 export function transferables(b: GlyphBuffers): ArrayBuffer[] {
-  return [b.position, b.normal, b.color, b.glyph, b.lang, b.instanceId].map(
+  return [b.position, b.normal, b.color, b.glyph, b.light, b.lang, b.instanceId].map(
     (a) => a.buffer as ArrayBuffer,
   );
 }

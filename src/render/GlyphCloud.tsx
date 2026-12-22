@@ -22,6 +22,8 @@ interface GlyphCloudProps {
   pointerRef: RefObject<PointerField>;
   /** Reduced motion: touch brightens letters and grows them gently; no lift or ripples. */
   reducedMotion: boolean;
+  /** Shading slider, 0–100. */
+  shading: number;
 }
 
 /** Seconds for the cursor glow to fade in or out. */
@@ -40,6 +42,7 @@ export function GlyphCloud({
   focusLang,
   pointerRef,
   reducedMotion,
+  shading,
 }: GlyphCloudProps) {
   const geometry = useMemo(() => createGlyphGeometry(buffers), [buffers]);
   /** Reveal times currently uploaded; undefined = not yet uploaded for this geometry. */
@@ -62,6 +65,7 @@ export function GlyphCloud({
       applied.current = want;
     }
     layer.setTime(introTime());
+    layer.setShade(shading / 100);
     layer.stepFocus(focusLang ?? NO_FOCUS, Math.min(dt, 0.1) / FOCUS_FADE);
     layer.stepPointer(pointerRef.current, {
       step: Math.min(dt, 0.1) / HOVER_FADE,
@@ -94,7 +98,14 @@ function createLayer(geometry: InstancedBufferGeometry, atlas: GlyphAtlas) {
   const make = (pass: 0 | 1) => {
     const m = new Mesh(
       geometry,
-      createGlyphMaterial(atlas.texture, atlas.gridCols, atlas.gridRows, pass, shared),
+      createGlyphMaterial(
+        atlas.texture,
+        atlas.gridCols,
+        atlas.gridRows,
+        atlas.perWeight,
+        pass,
+        shared,
+      ),
     );
     m.renderOrder = pass;
     m.frustumCulled = false;
@@ -107,6 +118,9 @@ function createLayer(geometry: InstancedBufferGeometry, atlas: GlyphAtlas) {
     front,
     setTime(t: number) {
       shared.uTime.value = t;
+    },
+    setShade(k: number) {
+      shared.uShade.value = k;
     },
     /** Copy the pointer field into the uniforms and ease the cursor glow in or out. */
     stepPointer(

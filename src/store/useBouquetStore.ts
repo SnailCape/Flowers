@@ -17,6 +17,8 @@ export const DEFAULTS = {
   // Used only until a photo is measured; then the cut is picked per photo.
   tolerance: 55,
   autoCut: true,
+  // How much of the photo's light and shadow shows in the letters.
+  shading: 35,
   motion: 'spin' as Motion,
   caption: 'For you, my love',
 };
@@ -42,6 +44,8 @@ export interface BouquetState {
   tolerance: number;
   /** True: the Background cut follows the photo (set by the builder). False once the slider moves. */
   autoCut: boolean;
+  /** Shading slider, 0–100. */
+  shading: number;
   motion: Motion;
   caption: string;
   /** null = the sample bouquet. */
@@ -76,6 +80,7 @@ export interface BouquetState {
         | 'depth'
         | 'tolerance'
         | 'autoCut'
+        | 'shading'
         | 'motion'
         | 'caption'
         | 'search'

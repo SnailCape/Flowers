@@ -23,6 +23,7 @@ export function createGlyphGeometry(b: GlyphBuffers): InstancedBufferGeometry {
   geo.setAttribute('aOpacity', opacity);
   geo.setAttribute('aReveal', new InstancedBufferAttribute(new Float32Array(b.count), 1));
   geo.setAttribute('aLang', new InstancedBufferAttribute(Float32Array.from(b.lang), 1));
+  geo.setAttribute('aLight', new InstancedBufferAttribute(b.light, 1, true));
   geo.instanceCount = b.count;
   quad.dispose();
   return geo;

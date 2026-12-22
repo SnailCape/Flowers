@@ -17,6 +17,7 @@ export async function makeShareLink(): Promise<string | null> {
     [SETTING.hearts, s.showHearts ? 1 : 0],
     [SETTING.visible, visibleBits],
     [SETTING.dome, s.showDome ? 1 : 0],
+    [SETTING.shade, s.shading],
   ]);
   const data = await encodeBouquet(s.grid, mask, settings, s.caption);
   const { origin, pathname } = window.location;
@@ -34,6 +35,7 @@ export async function openShared(data: string): Promise<void> {
     motion: MOTIONS[get(SETTING.motion) ?? 0] ?? DEFAULTS.motion,
     showHearts: (get(SETTING.hearts) ?? 1) === 1,
     showDome: (get(SETTING.dome) ?? 1) === 1,
+    shading: get(SETTING.shade) ?? 0,
     caption: shared.caption,
     search: '',
   });

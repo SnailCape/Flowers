@@ -15,6 +15,7 @@ export function ShapeControls() {
   const depth = useBouquetStore((s) => s.depth);
   const tolerance = useBouquetStore((s) => s.tolerance);
   const autoCut = useBouquetStore((s) => s.autoCut);
+  const shading = useBouquetStore((s) => s.shading);
   const motion = useBouquetStore((s) => s.motion);
   const showDome = useBouquetStore((s) => s.showDome);
   const set = useBouquetStore((s) => s.set);
@@ -62,6 +63,14 @@ export function ShapeControls() {
             : 'Raise it if the background shows; lower it if petals go missing. Auto picks it for this photo again.'
         }
         onChange={(v) => set({ tolerance: v, autoCut: false })}
+      />
+      <Slider
+        label="Shading"
+        min={0}
+        max={100}
+        value={shading}
+        hint="How much of the photo's light and shadow shows. Letters in the shadows get bolder, so they stay readable."
+        onChange={(v) => set({ shading: v })}
       />
       <div className="space-y-1.5 pt-1">
         <label htmlFor={motionId} className={ui.label}>

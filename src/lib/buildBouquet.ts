@@ -1,5 +1,5 @@
 import { buildRings, depthFromSlider } from './buildRings';
-import { colorFor } from './colorFor';
+import { colorFor, luminance } from './colorFor';
 import { countPhrases } from './countPhrases';
 import { detectBackground } from './detectBackground';
 import { layoutPhrases } from './layoutPhrases';
@@ -37,7 +37,8 @@ export function glyphsFromMask(
     if (!ring || !slot) throw new Error(`Placed cell outside its ring: ${p.ring}:${p.slot}`);
     const col = Math.min(ring.end - 1, Math.max(ring.start, Math.floor(slot.x)));
     const i = (ring.row * cols + col) * 4;
-    const { color, lum } = colorFor(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+    const raw = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0] as const;
+    const { color, lum } = colorFor(...raw);
     return {
       x: slot.x - cols / 2,
       y: -(ring.row - rows / 2 + 0.5) * CELL_H,
@@ -47,6 +48,7 @@ export function glyphsFromMask(
       char: p.char,
       color,
       lum,
+      light: luminance(raw),
       lang: p.lang,
       instanceId: p.instanceId,
     };

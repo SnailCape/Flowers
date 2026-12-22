@@ -28,7 +28,14 @@ import { CELL_H } from '../lib/types';
  * over uReach screen pixels. Each tap sends a ring outward (uRipples: x, y,
  * start time); letters on the ring do the same as it passes. uMotion = 0
  * (reduced motion) keeps the brightening and a gentle grow, without lift or rings.
+ *
+ * Shading: aLight is the photo's own brightness under each letter. uShade
+ * (0 … 1, the Shading slider) darkens letters in the photo's shadows by up to
+ * SHADE.dim, and blends them toward the black (900) weight of the atlas, so a
+ * dim phrase still carries enough ink to read on the black stage.
  */
+/** Shading at full strength: how much the darkest letters dim, and where the weight blend runs. */
+export const SHADE = { dim: 0.55, boldFrom: 0.12, boldTo: 0.6 } as const;
 /** Ring waves from taps: seconds alive, speed and ring half-width in screen px. */
 export const RIPPLE = { life: 1.8, speed: 480, width: 46 } as const;
 /** Cursor touch: lift toward the viewer (world units) and extra size at full strength. */
@@ -51,12 +58,21 @@ const vertexShader = /* glsl */ `
   uniform vec3 uRipples[${RIPPLE_SLOTS}];
   uniform float uNow;
   uniform float uMotion;
+  uniform float uShade;
+  uniform float uBold;
 
   const float RIPPLE_LIFE = ${RIPPLE.life.toFixed(2)};
   const float RIPPLE_SPEED = ${RIPPLE.speed.toFixed(1)};
   const float RIPPLE_WIDTH = ${RIPPLE.width.toFixed(1)};
   const float LIFT = ${TOUCH.lift.toFixed(2)};
   const float GROW = ${TOUCH.grow.toFixed(2)};
+
+  /** Atlas coordinates of this corner of the quad, in atlas cell i. */
+  vec2 cellUv(float i) {
+    float col = mod(i, uGrid.x);
+    float row = floor(i / uGrid.x);
+    return vec2((col + uv.x) / uGrid.x, 1.0 - (row + 1.0 - uv.y) / uGrid.y);
+  }
 
   /** How strongly the cursor and any passing ripple touch a letter at screen point sp. */
   float touchAt(vec2 sp) {
@@ -80,8 +96,11 @@ const vertexShader = /* glsl */ `
   attribute float aOpacity;
   attribute float aReveal;
   attribute float aLang;
+  attribute float aLight;
 
   varying vec2 vUv;
+  varying vec2 vUvBold;
+  varying float vBold;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vGlow;
@@ -102,7 +121,9 @@ const vertexShader = /* glsl */ `
     float dim = mix(1.0, 0.15, uFocus * (1.0 - focused));
     vAlpha = base * (front ? 0.35 + 0.65 * facing : 0.07) * shown * dim;
     float gold = (1.0 - step(0.0001, aReveal)) * (1.0 - smoothstep(uHold, uHold + 1.6, uTime));
-    vColor = mix(aColor, uGold, gold);
+    float shade = uShade * (1.0 - aLight);
+    vBold = smoothstep(${SHADE.boldFrom.toFixed(2)}, ${SHADE.boldTo.toFixed(2)}, shade);
+    vColor = mix(aColor * (1.0 - ${SHADE.dim.toFixed(2)} * shade), uGold, gold);
     vColor = mix(vColor, min(vec3(1.0), vColor * 1.25 + 0.08), glow);
     vGlow = front ? glow : 0.0;
 
@@ -121,24 +142,29 @@ const vertexShader = /* glsl */ `
       * (1.0 + GROW * touch * mix(0.35, 1.0, uMotion));
     gl_Position = projectionMatrix * mv;
 
-    float col = mod(aGlyph, uGrid.x);
-    float row = floor(aGlyph / uGrid.x);
-    vUv = vec2((col + uv.x) / uGrid.x, 1.0 - (row + 1.0 - uv.y) / uGrid.y);
+    vUv = cellUv(aGlyph);
+    vUvBold = cellUv(aGlyph + uBold);
   }
 `;
 
 const fragmentShader = /* glsl */ `
   uniform sampler2D uAtlas;
   varying vec2 vUv;
+  varying vec2 vUvBold;
+  varying float vBold;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vGlow;
 
+  float ink(vec2 uv, float bias) {
+    return texture2D(uAtlas, uv, bias).a;
+  }
+
   void main() {
     // Negative LOD bias: keep strokes crisp when letters are only a few pixels wide.
-    float core = texture2D(uAtlas, vUv, -0.75).a;
+    float core = mix(ink(vUv, -0.75), ink(vUvBold, -0.75), vBold);
     // A blurrier mip level of the same letter makes a cheap soft halo.
-    float halo = texture2D(uAtlas, vUv, 2.5).a;
+    float halo = ink(vUv, 2.5);
     float a = max(core, halo * 0.6 * vGlow) * vAlpha;
     if (a < 0.004) discard;
     gl_FragColor = vec4(vColor, a);
@@ -173,6 +199,8 @@ export interface SharedUniforms {
   readonly uNow: { value: number };
   /** 1 = full touch motion, 0 = reduced motion (glow only). */
   readonly uMotion: { value: number };
+  /** Shading slider, 0 … 1. */
+  readonly uShade: { value: number };
 }
 
 export function createSharedUniforms(): SharedUniforms {
@@ -189,6 +217,7 @@ export function createSharedUniforms(): SharedUniforms {
     uRipples: { value: ripples },
     uNow: { value: 0 },
     uMotion: { value: 1 },
+    uShade: { value: 0 },
   };
 }
 
@@ -196,6 +225,8 @@ export function createGlyphMaterial(
   atlas: Texture,
   gridCols: number,
   gridRows: number,
+  /** Atlas cells per weight: the heavier weight of cell i is i + perWeight. */
+  perWeight: number,
   pass: GlyphPass,
   /** Uniforms both passes share, so one update reaches both. */
   shared: SharedUniforms = createSharedUniforms(),
@@ -216,6 +247,8 @@ export function createGlyphMaterial(
       uRipples: shared.uRipples,
       uNow: shared.uNow,
       uMotion: shared.uMotion,
+      uShade: shared.uShade,
+      uBold: { value: perWeight },
       uFade: { value: INTRO.fade },
       uHold: { value: INTRO.hold },
       // Gold #ffc861 as raw sRGB: this shader writes colors without conversion, like aColor.

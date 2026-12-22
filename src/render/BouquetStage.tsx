@@ -273,6 +273,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const introPlaying = useBouquetStore((s) => s.introPlaying);
   const focusLang = useBouquetStore((s) => s.focusLang);
   const showDome = useBouquetStore((s) => s.showDome);
+  const shading = useBouquetStore((s) => s.shading);
   const reduced = usePrefersReducedMotion();
   const atlas = useAtlas();
   const group = useRef<Group>(null);
@@ -528,6 +529,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
               focusLang={focusLang}
               pointerRef={field}
               reducedMotion={reduced}
+              shading={shading}
             />
           )}
         </group>
