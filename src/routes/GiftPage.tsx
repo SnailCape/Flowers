@@ -24,10 +24,14 @@ export function GiftPage({ data, format }: GiftPageProps) {
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const save = async () => {
     setSaving(true);
+    setSaveFailed(false);
     try {
       await savePng(await makePicture(caption), 'flowers-for-you.png');
+    } catch {
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }
@@ -79,7 +83,7 @@ export function GiftPage({ data, format }: GiftPageProps) {
           ready && !zoomed ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
-        {saving ? 'Saving…' : 'Save picture'}
+        {saving ? 'Saving…' : saveFailed ? 'Couldn’t save. Try again' : 'Save picture'}
       </button>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 sm:pb-8">
         <p
