@@ -9,7 +9,7 @@ import { searchLanguages } from '../lib/search';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
 import { registerCapturer, renderStill } from './capture';
-import { globeExtent, globeShape } from './globeParts';
+import { globeExtent, globeShape, type GlobeShape } from './globeParts';
 import { SnowGlobe } from './SnowGlobe';
 import {
   createPointerField,
@@ -155,19 +155,21 @@ const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 
  */
 function CameraRig({
   buffers,
+  globe,
   introRef,
   introTime,
   viewRef,
   showDome,
 }: {
   buffers: GlyphBuffers;
+  globe: GlobeShape;
   introRef: RefObject<Intro | null>;
   introTime: () => number;
   viewRef: RefObject<StageView>;
   showDome: boolean;
 }) {
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
-  const globeFrame = useMemo(() => globeExtent(globeShape(buffers)), [buffers]);
+  const globeFrame = useMemo(() => globeExtent(globe), [globe]);
   useFrame(({ camera }, dt) => {
     const cam = camera as PerspectiveCamera;
     const view = viewRef.current;
@@ -207,14 +209,16 @@ function CameraRig({
 /** Lets keepsakes render stills of the bouquet, framed whole at their own shape. */
 function CaptureBridge({
   buffers,
+  globe,
   viewRef,
 }: {
   buffers: GlyphBuffers;
+  globe: GlobeShape;
   viewRef: RefObject<StageView>;
 }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const globeFrame = useMemo(() => globeExtent(globeShape(buffers)), [buffers]);
+  const globeFrame = useMemo(() => globeExtent(globe), [globe]);
   useEffect(
     () =>
       registerCapturer((width, height) =>
@@ -326,6 +330,8 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
   const shading = useBouquetStore((s) => s.shading);
   const reduced = usePrefersReducedMotion();
   const atlas = useAtlas();
+  // The smallest globe around the letters; the camera, the stills and the globe share it.
+  const globe = useMemo(() => (bouquet ? globeShape(bouquet.buffers) : null), [bouquet]);
   const group = useRef<Group>(null);
   const pose = useRef<Pose>({ x: 0, y: 0, dragging: false, resumeAt: 0, frozen: false });
   const intro = useRef<Intro | null>(null);
@@ -566,9 +572,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
         aria-hidden
       >
         <group ref={group}>
-          {bouquet && (
-            <SnowGlobe buffers={bouquet.buffers} amount={globeAmount} reducedMotion={reduced} />
-          )}
+          {globe && <SnowGlobe globe={globe} amount={globeAmount} reducedMotion={reduced} />}
           {bouquet && atlas && (
             <GlyphCloud
               buffers={bouquet.buffers}
@@ -583,16 +587,19 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
             />
           )}
         </group>
-        {bouquet && (
+        {bouquet && globe && (
           <CameraRig
             buffers={bouquet.buffers}
+            globe={globe}
             introRef={intro}
             introTime={introTime}
             viewRef={view}
             showDome={showDome}
           />
         )}
-        {bouquet && <CaptureBridge buffers={bouquet.buffers} viewRef={view} />}
+        {bouquet && globe && (
+          <CaptureBridge buffers={bouquet.buffers} globe={globe} viewRef={view} />
+        )}
         <Motion
           group={group}
           poseRef={pose}
