@@ -8,6 +8,7 @@ import { INTRO, planReveal, type RevealPlan } from '../lib/reveal';
 import { searchLanguages } from '../lib/search';
 import { useBouquetStore, type Motion } from '../store/useBouquetStore';
 import { buildGlyphAtlas, loadArtFonts, type GlyphAtlas } from './glyphAtlas';
+import { registerCapturer, renderStill } from './capture';
 import { globeExtent, globeShape } from './globeParts';
 import { SnowGlobe } from './SnowGlobe';
 import {
@@ -119,6 +120,32 @@ function fitDistance(
   return { dist, lift };
 }
 
+/**
+ * The whole-bouquet view for an aspect: camera distance, the height it looks
+ * at, and a far plane. globeMix (0–1) blends the framing toward the snow globe.
+ */
+function framing(
+  buffers: GlyphBuffers,
+  globeFrame: ReturnType<typeof globeExtent>,
+  globeMix: number,
+  aspect: number,
+  lift = true,
+): { end: number; endY: number; far: number } {
+  const k = easeInOut(globeMix);
+  const b = buffers.extent;
+  const extent = {
+    x: b.x + (globeFrame.x - b.x) * k,
+    y: b.y + (globeFrame.y - b.y) * k,
+    z: b.z + (globeFrame.z - b.z) * k,
+  };
+  const fit = fitDistance(extent, aspect);
+  const end = fit.dist;
+  // Center on the globe and its base as they fade in.
+  const endY = globeFrame.center * k - (lift ? end * HALF_FOV_TAN * fit.lift : 0);
+  const far = end + Math.hypot(buffers.extent.x, buffers.extent.z) * 2 + 10;
+  return { end, endY, far };
+}
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 
@@ -148,17 +175,7 @@ function CameraRig({
     // Ease the globe in or out, and the framing with it, so toggling it never jumps.
     const goal = showDome ? 1 : 0;
     view.globe += Math.sign(goal - view.globe) * Math.min(step * 1.6, Math.abs(goal - view.globe));
-    const k = easeInOut(view.globe);
-    const b = buffers.extent;
-    const extent = {
-      x: b.x + (globeFrame.x - b.x) * k,
-      y: b.y + (globeFrame.y - b.y) * k,
-      z: b.z + (globeFrame.z - b.z) * k,
-    };
-    const fit = fitDistance(extent, aspect);
-    const end = fit.dist;
-    // Center on the globe and its base as they fade in.
-    const endY = globeFrame.center * k - end * HALF_FOV_TAN * fit.lift;
+    const { end, endY, far } = framing(buffers, globeFrame, view.globe, aspect);
     view.frame = { halfH: end * HALF_FOV_TAN, aspect };
     easeZoom(view.shown, view.target, 1 - Math.exp(-step * 12));
     const z = view.shown;
@@ -178,13 +195,46 @@ function CameraRig({
     }
     cam.position.set(target.x, target.y, dist);
     cam.lookAt(target.x, target.y, target.z);
-    const far = end + Math.hypot(buffers.extent.x, buffers.extent.z) * 2 + 10;
     if (cam.far !== far || cam.near !== 0.5) {
       cam.near = 0.5;
       cam.far = far;
       cam.updateProjectionMatrix();
     }
   });
+  return null;
+}
+
+/** Lets keepsakes render stills of the bouquet, framed whole at their own shape. */
+function CaptureBridge({
+  buffers,
+  viewRef,
+}: {
+  buffers: GlyphBuffers;
+  viewRef: RefObject<StageView>;
+}) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const globeFrame = useMemo(() => globeExtent(globeShape(buffers)), [buffers]);
+  useEffect(
+    () =>
+      registerCapturer((width, height) =>
+        renderStill(
+          gl,
+          scene,
+          FOV,
+          (cam, aspect) => {
+            // A keepsake has its own caption band, so no lift for one on screen.
+            const f = framing(buffers, globeFrame, viewRef.current.globe, aspect, false);
+            cam.position.set(0, f.endY, f.end);
+            cam.lookAt(0, f.endY, 0);
+            cam.far = f.far;
+          },
+          width,
+          height,
+        ),
+      ),
+    [gl, scene, buffers, globeFrame, viewRef],
+  );
   return null;
 }
 
@@ -542,6 +592,7 @@ export function BouquetStage({ className, motionOverride }: BouquetStageProps) {
             showDome={showDome}
           />
         )}
+        {bouquet && <CaptureBridge buffers={bouquet.buffers} viewRef={view} />}
         <Motion
           group={group}
           poseRef={pose}

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { CaptionField } from './CaptionField';
+import { KeepSection } from './KeepSection';
 import { LanguageList } from './LanguageList';
 import { SearchBox } from './SearchBox';
 import { ShareSection } from './ShareSection';
@@ -35,6 +36,9 @@ export function ControlsPanel({ onFile, uploadError }: ControlsPanelProps) {
       </Section>
       <Section title="Share">
         <ShareSection />
+      </Section>
+      <Section title="Print and keep">
+        <KeepSection />
       </Section>
       <Section title="Shape">
         <ShapeControls />

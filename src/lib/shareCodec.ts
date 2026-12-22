@@ -52,13 +52,30 @@ export class ShareError extends Error {}
 
 // ---------------------------------------------------------------- encoding
 
+/** The link alphabets: base64url for typed links, compact base43 for QR codes. */
+export type LinkFormat = 'b' | 'c';
+
+/** A bouquet as link text: #/b/<base64url> normally, #/c/<base43> for QR codes. */
 export async function encodeBouquet(
   grid: CellGrid,
   mask: Mask,
   settings: ReadonlyMap<number, number>,
   caption: string,
   options: EncodeOptions = {},
+  format: LinkFormat = 'b',
 ): Promise<string> {
+  const bytes = await encodeBouquetBytes(grid, mask, settings, caption, options);
+  return format === 'c' ? toBase43(bytes) : toBase64Url(bytes);
+}
+
+/** The compressed bytes behind a link. */
+export async function encodeBouquetBytes(
+  grid: CellGrid,
+  mask: Mask,
+  settings: ReadonlyMap<number, number>,
+  caption: string,
+  options: EncodeOptions = {},
+): Promise<Uint8Array> {
   const { paletteSize, colorStep } = { ...DEFAULT_ENCODE, ...options };
   const { cols, rows } = mask;
   const blocks = blockColors(grid, mask, colorStep);
@@ -96,7 +113,7 @@ export async function encodeBouquet(
 
   for (const c of blocks.colors) out.u8(nearest(palette, c));
 
-  return toBase64Url(await deflate(out.finish()));
+  return deflate(out.finish());
 }
 
 /** Average raw color of the flower cells in each block that has any. */
@@ -187,10 +204,13 @@ function nearest(palette: readonly Color[], c: Color): number {
 /** Grids above this size are refused, so a crafted link can't freeze the page. */
 const MAX_CELLS = 400 * 400;
 
-export async function decodeBouquet(data: string): Promise<SharedBouquet> {
+export async function decodeBouquet(
+  data: string,
+  format: LinkFormat = 'b',
+): Promise<SharedBouquet> {
   let bytes: Uint8Array;
   try {
-    bytes = await inflate(fromBase64Url(data));
+    bytes = await inflate(format === 'c' ? fromBase43(data) : fromBase64Url(data));
   } catch {
     throw new ShareError('This link looks incomplete. Ask for it to be sent again.');
   }
@@ -343,4 +363,55 @@ export function fromBase64Url(text: string): Uint8Array {
   const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+/**
+ * QR codes store 0–9, A–Z and a few symbols ("alphanumeric mode") in 5.5 bits
+ * a character, against 8 for anything else. These 43 of them are all safe in
+ * a URL fragment (the QR set minus space and %), and three of them hold two
+ * bytes (43³ ≥ 2¹⁶), the way Base45 (RFC 9285) does: about 23% fewer bits in
+ * the code than base64url, so its squares print bigger.
+ */
+export const BASE43 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:';
+
+export function toBase43(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 2) {
+    const hi = bytes[i] ?? 0;
+    if (i + 1 < bytes.length) {
+      let v = hi * 256 + (bytes[i + 1] ?? 0);
+      for (let k = 0; k < 3; k++) {
+        out += BASE43[v % 43];
+        v = Math.floor(v / 43);
+      }
+    } else {
+      out += (BASE43[hi % 43] ?? '') + (BASE43[Math.floor(hi / 43)] ?? '');
+    }
+  }
+  return out;
+}
+
+export function fromBase43(text: string): Uint8Array {
+  const digit = (c: string) => {
+    const d = BASE43.indexOf(c);
+    if (d < 0) throw new ShareError('This link has a character it should not.');
+    return d;
+  };
+  const tail = text.length % 3;
+  if (tail === 1) throw new ShareError('This link looks cut short.');
+  const out = new Uint8Array(Math.floor(text.length / 3) * 2 + (tail === 2 ? 1 : 0));
+  let o = 0;
+  for (let i = 0; i + 2 < text.length; i += 3) {
+    const v =
+      digit(text[i] ?? '') + digit(text[i + 1] ?? '') * 43 + digit(text[i + 2] ?? '') * 1849;
+    if (v > 0xffff) throw new ShareError('This link looks damaged.');
+    out[o++] = v >> 8;
+    out[o++] = v & 0xff;
+  }
+  if (tail === 2) {
+    const v = digit(text[text.length - 2] ?? '') + digit(text[text.length - 1] ?? '') * 43;
+    if (v > 0xff) throw new ShareError('This link looks damaged.');
+    out[o] = v;
+  }
+  return out;
 }

@@ -1,12 +1,24 @@
 import { detectBackground } from '../lib/detectBackground';
 import { LANGUAGES } from '../lib/phrases';
-import { decodeBouquet, encodeBouquet, SETTING } from '../lib/shareCodec';
+import {
+  decodeBouquet,
+  encodeBouquet,
+  SETTING,
+  type EncodeOptions,
+  type LinkFormat,
+} from '../lib/shareCodec';
 import { DEFAULTS, useBouquetStore, type Motion } from './useBouquetStore';
 
 const MOTIONS: readonly Motion[] = ['spin', 'sway', 'still'];
 
-/** The gift link for the bouquet in the editor right now, or null while nothing is built. */
-export async function makeShareLink(): Promise<string | null> {
+/**
+ * The gift link for the bouquet in the editor right now, or null while nothing
+ * is built. Format 'c' is the compact form for QR codes (see BASE43).
+ */
+export async function makeShareLink(
+  format: LinkFormat = 'b',
+  options: EncodeOptions = {},
+): Promise<string | null> {
   const s = useBouquetStore.getState();
   if (!s.grid) return null;
   const mask = detectBackground(s.grid, s.tolerance);
@@ -19,14 +31,14 @@ export async function makeShareLink(): Promise<string | null> {
     [SETTING.dome, s.showDome ? 1 : 0],
     [SETTING.shade, s.shading],
   ]);
-  const data = await encodeBouquet(s.grid, mask, settings, s.caption);
+  const data = await encodeBouquet(s.grid, mask, settings, s.caption, options, format);
   const { origin, pathname } = window.location;
-  return `${origin}${pathname}#/b/${data}`;
+  return `${origin}${pathname}#/${format}/${data}`;
 }
 
 /** Decode a link's data and show it; throws ShareError with a readable message. */
-export async function openShared(data: string): Promise<void> {
-  const shared = await decodeBouquet(data);
+export async function openShared(data: string, format: LinkFormat = 'b'): Promise<void> {
+  const shared = await decodeBouquet(data, format);
   const get = (key: number) => shared.settings.get(key);
   const visibleBits = get(SETTING.visible) ?? (1 << LANGUAGES.length) - 1;
   const store = useBouquetStore.getState();

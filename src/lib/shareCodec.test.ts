@@ -108,3 +108,23 @@ describe('share codec', () => {
     expect(medianCut([], 8)).toEqual([[0, 0, 0]]);
   });
 });
+
+describe('compact QR links (base43)', () => {
+  it('round-trips every byte value, even and odd lengths', async () => {
+    const { toBase43, fromBase43, BASE43 } = await import('./shareCodec');
+    for (const n of [0, 1, 2, 3, 255, 256, 257]) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 97 + 13) & 0xff);
+      const text = toBase43(bytes);
+      expect([...text].every((c) => BASE43.includes(c))).toBe(true);
+      expect(Array.from(fromBase43(text))).toEqual(Array.from(bytes));
+    }
+    expect(Array.from(fromBase43(toBase43(Uint8Array.from([255, 255, 0]))))).toEqual([255, 255, 0]);
+  });
+
+  it('rejects text that is not base43', async () => {
+    const { fromBase43 } = await import('./shareCodec');
+    expect(() => fromBase43('abc')).toThrow();
+    expect(() => fromBase43('0000')).toThrow();
+    expect(() => fromBase43(':::')).toThrow();
+  });
+});
