@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { makeShareLink } from '../store/shareLink';
+import { useShallow } from 'zustand/react/shallow';
+import { linkInputs, makeShareLink } from '../store/shareLink';
 import { useBouquetStore } from '../store/useBouquetStore';
 import { ui } from './ui';
 
@@ -8,15 +9,20 @@ const isLocal = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.locati
 /** Makes the gift link: the whole bouquet packed into the address, no account or server. */
 export function ShareSection() {
   const ready = useBouquetStore((s) => s.grid !== null);
-  const [link, setLink] = useState<string | null>(null);
+  const inputs = useBouquetStore(useShallow(linkInputs));
+  // The last link, with what it was made from: once the bouquet changes it is hidden.
+  const [made, setMade] = useState<{ url: string; from: readonly unknown[] } | null>(null);
   const [status, setStatus] = useState('');
   const [copyFailed, setCopyFailed] = useState(false);
   const fieldId = useId();
+  const stale = made !== null && made.from.some((v, i) => v !== inputs[i]);
+  const link = made && !stale ? made.url : null;
 
   const copy = async () => {
+    const from = linkInputs(useBouquetStore.getState());
     const url = await makeShareLink();
     if (!url) return;
-    setLink(url);
+    setMade({ url, from });
     try {
       await navigator.clipboard.writeText(url);
       setCopyFailed(false);
@@ -33,7 +39,7 @@ export function ShareSection() {
         Copy gift link
       </button>
       <p aria-live="polite" className="min-h-5 text-sm text-ink">
-        {status}
+        {stale ? 'You changed the bouquet. Copy the link again to send this version' : status}
       </p>
       {link && copyFailed && (
         <div className="space-y-2">

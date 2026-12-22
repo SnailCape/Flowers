@@ -7,9 +7,25 @@ import {
   type EncodeOptions,
   type LinkFormat,
 } from '../lib/shareCodec';
-import { DEFAULTS, useBouquetStore, type Motion } from './useBouquetStore';
+import { DEFAULTS, useBouquetStore, type BouquetState, type Motion } from './useBouquetStore';
 
 const MOTIONS: readonly Motion[] = ['spin', 'sway', 'still'];
+/** Sliders run 0–100; a hand-edited link can hold up to 255. */
+const slider = (v: number) => Math.min(100, Math.max(0, v));
+
+/** Everything a gift link is made from: when one of these changes, an old link is out of date. */
+export const linkInputs = (s: BouquetState) =>
+  [
+    s.grid,
+    s.tolerance,
+    s.depth,
+    s.motion,
+    s.showHearts,
+    s.showDome,
+    s.shading,
+    s.caption,
+    s.visible,
+  ] as const;
 
 /**
  * The gift link for the bouquet in the editor right now, or null while nothing
@@ -43,11 +59,11 @@ export async function openShared(data: string, format: LinkFormat = 'b'): Promis
   const visibleBits = get(SETTING.visible) ?? (1 << LANGUAGES.length) - 1;
   const store = useBouquetStore.getState();
   store.set({
-    depth: get(SETTING.depth) ?? DEFAULTS.depth,
+    depth: slider(get(SETTING.depth) ?? DEFAULTS.depth),
     motion: MOTIONS[get(SETTING.motion) ?? 0] ?? DEFAULTS.motion,
     showHearts: (get(SETTING.hearts) ?? 1) === 1,
     showDome: (get(SETTING.dome) ?? 1) === 1,
-    shading: get(SETTING.shade) ?? 0,
+    shading: slider(get(SETTING.shade) ?? 0),
     caption: shared.caption,
     search: '',
   });
