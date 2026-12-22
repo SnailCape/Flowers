@@ -125,7 +125,8 @@ Source** to **GitHub Actions**.
   [Noto Sans Armenian](https://fonts.google.com/noto/specimen/Noto+Sans+Armenian) for the
   letters, [Fraunces](https://fonts.google.com/specimen/Fraunces) and
   [Figtree](https://fonts.google.com/specimen/Figtree) for the page, all under the SIL Open Font
-  License.
+  License. They are bundled in `src/fonts` (licenses in `src/fonts/OFL.txt`), so the page makes no
+  requests to other sites.
 - [three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) and
   [node-qrcode](https://github.com/soldair/node-qrcode), all MIT licensed.
 
