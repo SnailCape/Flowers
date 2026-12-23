@@ -54,14 +54,6 @@ then starts to turn.
 With reduced motion turned on in the device settings, the bouquet holds still and the
 animations are gentle.
 
-## Privacy
-
-- Your photo never leaves your device. It is read in the browser and never uploaded.
-- The gift link holds the whole bouquet: its shape, a small palette of colors, the settings
-  and the caption, compressed into the part of the address after `#`. Browsers do not send that
-  part to any server, and there is no account or database.
-- Anyone who has the link can open the bouquet, so share it like a private message.
-
 ## How it works
 
 1. **Sample** (`src/lib/sampleImage.ts`): the photo is shrunk to a grid of cells, one per letter.
@@ -101,17 +93,6 @@ qrcode.
 
 When working from WSL on a Windows drive (`/mnt/c/...`), install and run everything from WSL;
 the dev server polls for file changes there automatically.
-
-### Project layout
-
-```
-src/
-  lib/         photo → bouquet pipeline, share codec (pure, unit tested)
-  render/      3D stage, shaders, snow globe, zoom, pictures and cards
-  components/  editor controls
-  routes/      editor page and gift page
-  store/       app state and gift links
-```
 
 ## Deploying
 
